@@ -181,7 +181,7 @@ function createPill(onOpenSettings) {
   const title = createElement('h2');
   const settings = createElement(
     'button',
-    { class: 'settings', type: 'button', 'aria-label': 'Settings', title: 'Settings' },
+    { class: 'settings', type: 'button', 'aria-label': 'Settings' },
     createGearIcon(),
   );
   const content = createElement('div');

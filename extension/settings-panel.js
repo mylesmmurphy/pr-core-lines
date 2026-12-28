@@ -8,6 +8,7 @@ const undoButton = getById('undo');
 const githubSwitch = getById('useGitHubCheck');
 const list = getById('categories');
 const template = document.querySelector('template');
+const tabs = [getById('exportTab'), getById('importTab')];
 
 let settings;
 
@@ -174,15 +175,42 @@ function addCategory() {
   row.querySelector('.rename').click();
 }
 
-function openShare(part) {
+/** Whether this is the toolbar popup, rather than a full tab. */
+function isPopup() {
+  return chrome.extension.getViews({ type: 'popup' }).includes(window);
+}
+
+/** Shows one tab of the share dialog. Only that tab can be reached with the Tab key. */
+function showTab(selected) {
+  for (const tab of tabs) {
+    tab.ariaSelected = tab === selected;
+    tab.tabIndex = tab === selected ? 0 : -1;
+    getById(tab.getAttribute('aria-controls')).hidden = tab !== selected;
+  }
+}
+
+/** Moves between the two tabs with the arrow keys. */
+function handleTabKey(event) {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  const other = tabs.find((tab) => tab !== event.target);
+  showTab(other);
+  other.focus();
+}
+
+function showImportError(message) {
+  getById('importError').textContent = message;
+  getById('imported').ariaInvalid = message !== '';
+}
+
+function openShare(tab) {
   const json = toJson(settings);
   getById('exported').value = json;
   getById('download').href = `data:application/json,${encodeURIComponent(json)}`;
   getById('copy').textContent = 'Copy';
   getById('imported').value = '';
-  getById('importError').textContent = '';
+  showImportError('');
 
-  document.querySelector(`[name="share"][value="${part}"]`).checked = true;
+  showTab(tab);
   getById('shareDialog').showModal();
 }
 
@@ -193,8 +221,7 @@ async function copyExport() {
 
 function chooseFile() {
   // Picking a file can close the toolbar popup before the file arrives, so use a tab there.
-  const isPopup = chrome.extension.getViews({ type: 'popup' }).includes(window);
-  if (isPopup) chrome.tabs.create({ url: 'settings.html#import' });
+  if (isPopup()) chrome.tabs.create({ url: 'settings.html#import' });
   else getById('file').click();
 }
 
@@ -202,7 +229,7 @@ async function readFile() {
   const [file] = getById('file').files;
   if (!file) return;
   getById('imported').value = await file.text();
-  getById('importError').textContent = '';
+  showImportError('');
   // So that choosing the same file again counts as a change.
   getById('file').value = '';
 }
@@ -212,7 +239,7 @@ function confirmImport() {
   try {
     imported = fromJson(getById('imported').value);
   } catch (error) {
-    getById('importError').textContent = error.message;
+    showImportError(error.message);
     return;
   }
   getById('shareDialog').close();
@@ -233,7 +260,11 @@ async function start() {
   undoButton.addEventListener('click', undo);
   getById('resetAll').addEventListener('click', () => replaceSettings(fromStored({})));
 
-  getById('share').addEventListener('click', () => openShare('export'));
+  getById('share').addEventListener('click', () => openShare(getById('exportTab')));
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => showTab(tab));
+    tab.addEventListener('keydown', handleTabKey);
+  }
   getById('copy').addEventListener('click', copyExport);
   getById('chooseFile').addEventListener('click', chooseFile);
   getById('file').addEventListener('change', readFile);
@@ -244,8 +275,9 @@ async function start() {
     if (saveTimer !== null) save();
   });
 
+  document.body.classList.toggle('in-tab', !isPopup());
   document.body.inert = false;
-  if (location.hash === '#import') openShare('import');
+  if (location.hash === '#import') openShare(getById('importTab'));
 }
 
 start();

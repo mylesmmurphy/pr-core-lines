@@ -34,17 +34,10 @@
         type="button"
         hidden
         aria-label="Reset all settings"
-        title="Reset all settings"
       >
         <svg class="icon" aria-hidden="true"><use href="#icon-reset" /></svg>
       </button>
-      <button
-        id="share"
-        class="icon-button"
-        type="button"
-        aria-label="Share settings"
-        title="Share settings"
-      >
+      <button id="share" class="icon-button" type="button" aria-label="Share settings">
         <svg class="icon" aria-hidden="true"><use href="#icon-share" /></svg>
       </button>
     </header>
@@ -52,21 +45,23 @@
     <main>
       <label class="box switch">
         <span>
-          <strong>Use GitHub's generated check</strong>
-          <span class="note">Includes <code>linguist-generated</code> files</span>
+          <strong id="switchLabel">Use GitHub's generated check</strong>
+          <span id="switchNote" class="note">Includes <code>linguist-generated</code> files</span>
         </span>
-        <input id="useGitHubCheck" type="checkbox" role="switch" checked />
+        <span class="state" aria-hidden="true"></span>
+        <input
+          id="useGitHubCheck"
+          type="checkbox"
+          role="switch"
+          aria-labelledby="switchLabel"
+          aria-describedby="switchNote"
+          checked
+        />
       </label>
 
       <div class="heading">
         <h2>Categories</h2>
-        <button
-          id="add"
-          class="icon-button"
-          type="button"
-          aria-label="Add category"
-          title="Add category"
-        >
+        <button id="add" class="icon-button" type="button" aria-label="Add category">
           <svg class="icon" aria-hidden="true"><use href="#icon-add" /></svg>
         </button>
       </div>
@@ -84,38 +79,51 @@
 
     <dialog id="shareDialog" aria-labelledby="shareTitle">
       <header>
-        <h2 id="shareTitle">Share settings</h2>
+        <h1 id="shareTitle">Share settings</h1>
         <form method="dialog">
-          <button class="icon-button" aria-label="Close" title="Close">
+          <button class="icon-button" aria-label="Close">
             <svg class="icon" aria-hidden="true"><use href="#icon-close" /></svg>
           </button>
         </form>
       </header>
 
-      <!-- The styles show the part that is picked here. -->
-      <fieldset class="tabs" aria-label="Export or import">
-        <label><input type="radio" name="share" value="export" checked />Export</label>
-        <label><input type="radio" name="share" value="import" />Import</label>
-      </fieldset>
+      <!-- data-label keeps a tab the same width once its label turns bold. -->
+      <div class="tabs" role="tablist" aria-label="Export or import">
+        <button id="exportTab" type="button" role="tab" aria-controls="export" data-label="Export">
+          Export
+        </button>
+        <button id="importTab" type="button" role="tab" aria-controls="import" data-label="Import">
+          Import
+        </button>
+      </div>
 
-      <div class="export">
-        <textarea id="exported" class="json" aria-label="Your settings" readonly></textarea>
-        <p class="note">Share this with your team, to paste into Import.</p>
+      <div id="export" role="tabpanel" aria-labelledby="exportTab">
+        <textarea
+          id="exported"
+          class="json"
+          aria-label="Your settings"
+          aria-describedby="exportNote"
+          readonly
+        ></textarea>
+        <p id="exportNote" class="note">Share this with your team, to paste into Import.</p>
         <div class="actions">
           <a id="download" class="button" download="pr-core-lines.json">Download</a>
-          <button id="copy" class="primary" type="button" autofocus>Copy</button>
+          <button id="copy" class="primary" type="button">Copy</button>
         </div>
       </div>
 
-      <div class="import">
+      <div id="import" role="tabpanel" aria-labelledby="importTab">
         <textarea
           id="imported"
           class="json"
           aria-label="Settings to import"
-          placeholder="Paste exported settings here"
+          aria-describedby="importNote importError"
           spellcheck="false"
         ></textarea>
-        <p class="note">This replaces your settings. You can undo it.</p>
+        <p id="importNote" class="note">
+          Paste exported settings, or choose a file. This replaces your settings, and you can undo
+          it.
+        </p>
         <p id="importError" class="note" role="alert"></p>
         <div class="actions">
           <button id="chooseFile" type="button">Choose file</button>
@@ -135,44 +143,29 @@
         </summary>
         <!-- The styles place these two in the row above. They can't be inside it, because
              everything in a summary is part of one button. -->
-        <button
-          class="icon-button rename"
-          type="button"
-          aria-label="Rename category"
-          title="Rename category"
-        >
+        <button class="icon-button rename" type="button" aria-label="Rename category">
           <svg class="icon" aria-hidden="true"><use href="#icon-edit" /></svg>
         </button>
         <input class="edit-name" aria-label="Category name" maxlength="20" autocomplete="off" />
         <div class="editor">
           <label>
-            Patterns <span class="note">in <code>.gitignore</code> style</span>
+            Patterns <span class="note">one per line, like <code>.gitignore</code></span>
             <span class="editor-box"
               ><span class="colors" aria-hidden="true"></span
               ><textarea
                 class="edit-patterns"
                 rows="1"
-                placeholder="One per line, such as *.stories.tsx"
+                placeholder="*.stories.tsx"
                 spellcheck="false"
                 autocapitalize="off"
               ></textarea>
             </span>
           </label>
           <div class="tools">
-            <button
-              class="icon-button reset"
-              type="button"
-              aria-label="Reset category"
-              title="Reset category"
-            >
+            <button class="icon-button reset" type="button" aria-label="Reset category">
               <svg class="icon" aria-hidden="true"><use href="#icon-reset" /></svg>
             </button>
-            <button
-              class="icon-button delete"
-              type="button"
-              aria-label="Delete category"
-              title="Delete category"
-            >
+            <button class="icon-button delete" type="button" aria-label="Delete category">
               <svg class="icon" aria-hidden="true"><use href="#icon-delete" /></svg>
             </button>
           </div>

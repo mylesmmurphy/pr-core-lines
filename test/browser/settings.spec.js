@@ -118,6 +118,61 @@ test.describe('the settings panel', () => {
     await expect(getPatterns(page)).toBeFocused();
   });
 
+  test('says in words whether the switch is on', async ({ settingsPage: page }) => {
+    const getState = () =>
+      page.locator('.state').evaluate((state) => getComputedStyle(state, '::before').content);
+    await expect(getSwitch(page)).toHaveAccessibleName("Use GitHub's generated check");
+    await expect(getSwitch(page)).toHaveAccessibleDescription('Includes linguist-generated files');
+    expect(await getState()).toBe('"On"');
+    await getSwitch(page).click();
+    expect(await getState()).toBe('"Off"');
+  });
+
+  test('names an icon in a tooltip, on hover and on focus', async ({ settingsPage: page }) => {
+    const share = getButton(page, 'Share settings');
+    const getTooltip = () => share.evaluate((icon) => getComputedStyle(icon, '::after').content);
+    expect(await getTooltip()).toBe('none');
+    await share.hover();
+    expect(await getTooltip()).toContain('Share settings');
+    await page.mouse.move(0, 0);
+    expect(await getTooltip()).toBe('none');
+    await page.keyboard.press('Tab');
+    await expect(share).toBeFocused();
+    expect(await getTooltip()).toContain('Share settings');
+  });
+
+  test('has targets of at least 24 pixels, and fits a narrow tab', async ({
+    settingsPage: page,
+  }) => {
+    // As wide as a 1280 pixel window that is zoomed to 400%.
+    await page.setViewportSize({ width: 320, height: 600 });
+    const check = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll('button, a, summary, input, textarea')]
+          .filter((element) => element.checkVisibility({ visibilityProperty: true }))
+          .filter((element) => {
+            const { width, height } = element.getBoundingClientRect();
+            return width < 24 || height < 24;
+          })
+          .map((element) => element.outerHTML.slice(0, 60)),
+      );
+      expect(small).toEqual([]);
+    };
+
+    await openCategory(page, 'Docs');
+    await getButton(page, 'Delete category').click();
+    await expect(getButton(page, 'Undo')).toBeVisible();
+    await openCategory(page, 'Tests');
+    await check();
+    await getButton(page, 'Rename category').click();
+    await check();
+    await getButton(page, 'Share settings').click();
+    await check();
+    await page.getByRole('tab', { name: 'Import' }).click();
+    await check();
+  });
+
   test('shows the right cursor everywhere', async ({ settingsPage: page }) => {
     const findWrongCursors = () =>
       page.evaluate(() => {
@@ -126,7 +181,7 @@ test.describe('the settings panel', () => {
         );
         return visible
           .map((element) => {
-            const isClickable = element.closest('button, a, summary, .switch, .tabs label');
+            const isClickable = element.closest('button, a, summary, .switch');
             const isText = element.closest('textarea, input');
             const isError = element.closest('#importError');
             const expected = isClickable
@@ -149,7 +204,7 @@ test.describe('the settings panel', () => {
     expect(await findWrongCursors()).toEqual([]);
     await getButton(page, 'Share settings').click();
     expect(await findWrongCursors()).toEqual([]);
-    await page.getByRole('radio', { name: 'Import' }).check();
+    await page.getByRole('tab', { name: 'Import' }).click();
     await getButton(page, 'Import settings').click();
     expect(await findWrongCursors()).toEqual([]);
   });
@@ -436,7 +491,7 @@ test.describe('the settings button in the popover', () => {
 test.describe('sharing settings', () => {
   const openImport = async (page) => {
     await getButton(page, 'Share settings').click();
-    await page.getByRole('radio', { name: 'Import' }).check();
+    await page.getByRole('tab', { name: 'Import' }).click();
   };
   const getImported = (page) => page.getByRole('textbox', { name: 'Settings to import' });
   const JSON_TO_IMPORT = JSON.stringify({
@@ -449,8 +504,7 @@ test.describe('sharing settings', () => {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await addCategory(page, 'Stories', '*.stories.tsx');
     await getButton(page, 'Share settings').click();
-    await expect(getButton(page, 'Copy')).toBeFocused();
-    await page.keyboard.press('Enter');
+    await getButton(page, 'Copy').click();
     await expect(getButton(page, 'Copied')).toBeVisible();
 
     const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
@@ -464,6 +518,21 @@ test.describe('sharing settings', () => {
         { builtIn: 'docs' },
       ],
     });
+  });
+
+  test('has tabs that work with the arrow keys', async ({ settingsPage: page }) => {
+    await getButton(page, 'Share settings').click();
+    await expect(getButton(page, 'Close')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('tab', { name: 'Export', selected: true })).toBeFocused();
+    await expect(page.getByRole('tabpanel', { name: 'Export' })).toBeVisible();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Import', selected: true })).toBeFocused();
+    await expect(page.getByRole('tabpanel', { name: 'Import' })).toBeVisible();
+    await expect(page.getByRole('tabpanel')).toHaveCount(1);
+    await page.keyboard.press('Tab');
+    await expect(getImported(page)).toBeFocused();
   });
 
   test('imports a downloaded file', async ({ settingsPage: page }) => {
@@ -513,6 +582,7 @@ test.describe('sharing settings', () => {
     await expect(page.getByRole('alert')).toHaveText(
       '"API" needs a list of patterns, such as ["*.md"].',
     );
+    await expect(getImported(page)).toHaveAttribute('aria-invalid', 'true');
     await page.keyboard.press('Escape');
 
     await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests', 'Docs']);
