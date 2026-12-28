@@ -2,11 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./load-scripts.js');
 
-const { DEFAULT_GLOBS, createClassifier, addUpLines } = loadScripts(
+const { DEFAULT_CATEGORIES, createClassifier, orderForDisplay, addUpLines } = loadScripts(
   ['globs.js', 'classify.js'],
-  ['DEFAULT_GLOBS', 'createClassifier', 'addUpLines'],
+  ['DEFAULT_CATEGORIES', 'createClassifier', 'orderForDisplay', 'addUpLines'],
 );
-const classify = createClassifier(DEFAULT_GLOBS);
+const classify = createClassifier(DEFAULT_CATEGORIES);
 
 const EXAMPLES = {
   generated: [
@@ -59,18 +59,30 @@ const EXAMPLES = {
   ],
 };
 
-for (const [group, paths] of Object.entries(EXAMPLES)) {
-  test(`${group} paths`, () => {
-    for (const path of paths) assert.equal(classify(path), group, path);
+for (const [category, paths] of Object.entries(EXAMPLES)) {
+  test(`${category} paths`, () => {
+    for (const path of paths) assert.equal(classify(path), category, path);
   });
 }
 
-test('uses the globs it is given', () => {
-  const custom = createClassifier({ generated: ['out/'], tests: ['checks/'], docs: [] });
+test('the first category that matches wins', () => {
+  const custom = createClassifier([
+    { id: 'browser-tests', patterns: '# Slow ones\ne2e/' },
+    { id: 'tests', patterns: 'e2e/\n*.test.js' },
+  ]);
 
-  assert.equal(custom('out/a.js'), 'generated');
-  assert.equal(custom('checks/a.js'), 'tests');
+  assert.equal(custom('e2e/a.test.js'), 'browser-tests');
+  assert.equal(custom('src/a.test.js'), 'tests');
   assert.equal(custom('README.md'), 'core');
+});
+
+test('shows core first and generated last', () => {
+  const categories = orderForDisplay([{ id: 'mine' }, ...DEFAULT_CATEGORIES]);
+
+  assert.deepEqual(
+    categories.map((category) => category.id),
+    ['core', 'mine', 'tests', 'docs', 'generated'],
+  );
 });
 
 test('adds up lines, and GitHub’s verdict only moves core files', () => {
@@ -83,10 +95,14 @@ test('adds up lines, and GitHub’s verdict only moves core files', () => {
   ];
   const generated = new Set(['src/marked_by_comment.go', 'src/main_test.go', 'docs/api.md']);
 
-  assert.deepEqual(addUpLines(files, classify, generated), {
-    core: { files: 1, added: 10, deleted: 1 },
-    tests: { files: 1, added: 30, deleted: 3 },
-    docs: { files: 1, added: 5, deleted: 0 },
-    generated: { files: 2, added: 204, deleted: 24 },
-  });
+  const totals = addUpLines(files, orderForDisplay(DEFAULT_CATEGORIES), classify, generated);
+  assert.deepEqual(
+    totals.map(({ id, files: count, added, deleted }) => [id, count, added, deleted]),
+    [
+      ['core', 1, 10, 1],
+      ['tests', 1, 30, 3],
+      ['docs', 1, 5, 0],
+      ['generated', 2, 204, 24],
+    ],
+  );
 });

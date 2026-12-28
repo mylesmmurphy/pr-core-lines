@@ -2,10 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./load-scripts.js');
 
-const { createMatcher } = loadScripts(['globs.js'], ['createMatcher']);
+const { createMatcher, tokenizeLine } = loadScripts(
+  ['globs.js'],
+  ['createMatcher', 'tokenizeLine'],
+);
 
 function check(globs, { matches = [], misses = [] }) {
-  const isMatch = createMatcher(globs);
+  const isMatch = createMatcher(globs.join('\n'));
   for (const path of matches) assert.equal(isMatch(path), true, `${globs} should match ${path}`);
   for (const path of misses) assert.equal(isMatch(path), false, `${globs} should miss ${path}`);
 }
@@ -40,6 +43,12 @@ test('* and ? stay within one name, and ** crosses folders', () => {
   check(['**/gen/api.ts'], { matches: ['gen/api.ts', 'a/b/gen/api.ts'], misses: ['regen/api.ts'] });
 });
 
+test('repeating **/ means the same as writing it once, and stays fast', () => {
+  const matches = createMatcher(`${'**/'.repeat(30)}x.ts`);
+  assert.equal(matches('a/b/x.ts'), true);
+  assert.equal(matches(`${'a/'.repeat(60)}y.ts`), false);
+});
+
 test('braces list alternatives', () => {
   check(['*{Test,Tests}.{java,kt}'], {
     matches: ['UserTest.java', 'a/UserTests.kt'],
@@ -64,4 +73,21 @@ test('! makes an exception, and the last matching line wins', () => {
 test('ignores blank lines, comments and spaces around a glob', () => {
   check(['', '  ', '# *.js', '  *.ts  '], { matches: ['a.ts'], misses: ['a.js', '# a.js', ''] });
   check([], { misses: ['a.js'] });
+});
+
+test('splits a line into the pieces to colour', () => {
+  const describe = (line) => tokenizeLine(line).map(({ kind, text }) => `${kind} ${text}`);
+
+  assert.deepEqual(describe('  # *.js'), ['comment   # *.js']);
+  assert.deepEqual(describe('!src/**/*.{js,ts}'), [
+    'exception !',
+    'plain src/',
+    'wildcard **',
+    'plain /',
+    'wildcard *',
+    'plain .',
+    'wildcard {js,ts}',
+  ]);
+  assert.deepEqual(describe('a!b#c[d]{e'), ['plain a!b#c[d]{e']);
+  assert.deepEqual(describe(''), []);
 });

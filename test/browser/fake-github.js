@@ -58,12 +58,12 @@ class FakeGitHub {
   status = 200;
   isOffline = false;
   requests = { list: 0, batches: [], running: 0, mostAtOnce: 0 };
-  #hold = Promise.resolve();
+  #held = { name: '', until: null };
 
   constructor(page) {
     this.page = page;
     this.pill = page.getByRole('button', { name: /^Core lines/ });
-    this.breakdown = page.getByRole('dialog', { name: 'Changed lines by group' });
+    this.breakdown = page.getByRole('dialog', { name: 'Changed lines by category' });
   }
 
   /** The totals GitHub shows, which normally match the files. */
@@ -72,10 +72,10 @@ class FakeGitHub {
     return this.totals ?? { added: sum('linesAdded'), deleted: sum('linesDeleted') };
   }
 
-  /** Makes requests wait until the returned function is called. */
-  holdRequests() {
+  /** Makes requests with this in their address wait until the returned function is called. */
+  holdRequests(name = '') {
     let release;
-    this.#hold = new Promise((resolve) => (release = resolve));
+    this.#held = { name, until: new Promise((resolve) => (release = resolve)) };
     return release;
   }
 
@@ -99,7 +99,7 @@ class FakeGitHub {
       return route.fulfill({ contentType: 'text/html', body: pageHtml(header) });
     }
 
-    await this.#hold;
+    if (url.pathname.includes(this.#held.name)) await this.#held.until;
     if (this.isOffline) return route.abort();
     if (this.status !== 200) return route.fulfill({ status: this.status });
     if (request.headers()['x-requested-with'] !== 'XMLHttpRequest') {
@@ -145,6 +145,29 @@ const test = base.extend({
     },
     { scope: 'worker' },
   ],
+
+  // The extension's own background script, which can reach its storage. Every test uses it,
+  // so that they all start with the default settings.
+  extension: [
+    async ({ browserWithExtension: browser }, use) => {
+      const worker = browser.serviceWorkers()[0] ?? (await browser.waitForEvent('serviceworker'));
+      await worker.evaluate(() => chrome.storage.sync.clear());
+      await use({
+        worker,
+        settingsUrl: new URL('settings.html', worker.url()).href,
+        getStored: () => worker.evaluate(() => chrome.storage.sync.get()),
+      });
+    },
+    { auto: true },
+  ],
+
+  // The settings panel, open in its own tab.
+  settingsPage: async ({ browserWithExtension, extension }, use) => {
+    const page = await browserWithExtension.newPage();
+    await page.goto(extension.settingsUrl);
+    await use(page);
+    await page.close();
+  },
 
   page: async ({ browserWithExtension }, use) => {
     const page = await browserWithExtension.newPage();

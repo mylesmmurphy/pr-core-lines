@@ -82,8 +82,36 @@ const PILL_STYLES = `
 
   .breakdown:focus { outline: none; }
 
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .settings {
+    display: flex;
+    margin: -4px -6px -4px 0;
+    padding: 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--fgColor-muted, CanvasText);
+  }
+
+  .settings:hover {
+    background: var(--control-transparent-bgColor-hover, ButtonFace);
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+  }
+
   h2 {
-    margin: 0 0 8px;
+    margin: 0;
     font-size: 14px;
     font-weight: 600;
     line-height: 20px;
@@ -107,13 +135,8 @@ const PILL_STYLES = `
     flex-basis: 0;
     min-width: 3px;
     border-radius: 3px;
-    background: var(--group-color, var(--borderColor-default, GrayText));
+    background: var(--category-color, var(--borderColor-default, GrayText));
   }
-
-  .core { --group-color: var(--data-blue-color-emphasis, #006edb); }
-  .tests { --group-color: var(--data-green-color-emphasis, #30a147); }
-  .docs { --group-color: var(--data-orange-color-emphasis, #eb670f); }
-  .generated { --group-color: var(--data-gray-color-emphasis, #808fa3); }
 
   table {
     width: 100%;
@@ -133,22 +156,30 @@ const PILL_STYLES = `
     line-height: 0;
   }
 
-  tr > th:first-child {
+  td { white-space: nowrap; }
+
+  /* Takes the width that is left, and cuts off a name that doesn't fit. */
+  tbody th {
+    width: 100%;
+    max-width: 0;
     padding-left: 0;
+    overflow: hidden;
     text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  tr[class] > th::before {
+  tbody th::before {
     content: '';
     display: inline-block;
     width: 8px;
     height: 8px;
     margin-right: 8px;
     border-radius: 50%;
-    background: var(--group-color);
+    background: var(--category-color);
   }
 
-  .core th { font-weight: 600; }
+  tbody tr:first-child th { font-weight: 600; }
 
   .retry {
     padding: 4px 12px;

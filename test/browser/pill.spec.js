@@ -48,17 +48,17 @@ test('the loading state is still for people who ask for less motion', async ({ p
   expect(await getAnimations()).toBe(0);
 });
 
-test('opens the breakdown, with every group in it', async ({ github }) => {
+test('opens the breakdown, with every category in it', async ({ github }) => {
   github.generated = ['src/client.go'];
   await github.open();
   await github.pill.click();
 
   await expect(github.breakdown).toMatchAriaSnapshot(`
-    - dialog "Changed lines by group":
+    - dialog "Changed lines by category":
       - heading "5 files changed" [level=2]
       - table:
         - rowgroup:
-          - row "Group Files Added Deleted"
+          - row "Category Files Added Deleted"
         - rowgroup:
           - row "Core 1 file +1,200 −30"
           - row "Tests 1 file +40 −4"

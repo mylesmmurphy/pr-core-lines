@@ -1,0 +1,180 @@
+// The settings panel. Every change is saved by itself, shortly after you stop typing.
+
+const SAVE_DELAY_MS = 400;
+
+// The colours for new categories, which settings.css defines.
+const NEW_COLORS = ['purple', 'teal', 'pink', 'yellow', 'coral', 'lime'];
+
+const getById = (id) => document.getElementById(id);
+const statusLine = getById('status');
+const undoButton = getById('undo');
+const githubSwitch = getById('useGitHubCheck');
+const list = getById('categories');
+const template = document.querySelector('template');
+
+let settings;
+
+// The settings before the last reset or delete, for the Undo button.
+let previousSettings = null;
+
+let saveTimer = null;
+
+async function save() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    await saveSettings(settings);
+    statusLine.textContent = 'Saved';
+    statusLine.className = 'note';
+  } catch {
+    const tooLong = settings.categories.find(isTooLong);
+    statusLine.textContent = tooLong ? `Not saved: ${tooLong.name} is too long` : "Couldn't save";
+    statusLine.className = 'note failed';
+  }
+}
+
+/** Fills the layer behind a text box with the same text, in colour. */
+function drawColors(layer, text) {
+  const pieces = text.split('\n').flatMap((line) => {
+    const tokens = tokenizeLine(line).map(({ kind, text: tokenText }) => {
+      const piece = document.createElement('span');
+      piece.className = kind;
+      piece.textContent = tokenText;
+      return piece;
+    });
+    return [...tokens, '\n'];
+  });
+  layer.replaceChildren(...pieces);
+}
+
+/** Shows which buttons apply now. */
+function updateButtons() {
+  undoButton.hidden = previousSettings === null;
+  getById('resetAll').hidden = Object.keys(toStored(settings)).length === 0;
+}
+
+/** Handles typing in a category. */
+function handleEdit() {
+  previousSettings = null;
+  updateButtons();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, SAVE_DELAY_MS);
+}
+
+/** Adds a category's row, which opens to edit it. */
+function createRow(category) {
+  const row = template.content.cloneNode(true).querySelector('details');
+  const find = (selector) => row.querySelector(selector);
+  const nameField = find('.edit-name');
+  const patternsField = find('.edit-patterns');
+  const original = DEFAULT_CATEGORIES.find(({ id }) => id === category.id);
+
+  function update() {
+    const count = parseGlobs(category.patterns).length;
+    find('.name').textContent = category.name;
+    find('.count').textContent = `${count} ${count === 1 ? 'pattern' : 'patterns'}`;
+    find('.reset').hidden = !original || isDefaultCategory(category);
+    drawColors(find('.colors'), category.patterns);
+  }
+
+  row.dataset.id = category.id;
+  find('.dot').style.setProperty(
+    '--category-color',
+    `var(--data-${category.color}-color-emphasis)`,
+  );
+  nameField.value = category.name;
+  patternsField.value = category.patterns;
+  update();
+
+  nameField.addEventListener('input', () => {
+    category.name = nameField.value.trim() || 'Untitled';
+    update();
+    handleEdit();
+  });
+  patternsField.addEventListener('input', () => {
+    category.patterns = patternsField.value;
+    update();
+    handleEdit();
+  });
+  find('.reset').addEventListener('click', () => {
+    replaceSettings({
+      ...settings,
+      categories: settings.categories.map((other) => (other === category ? original : other)),
+    });
+  });
+
+  // Files that GitHub says are generated need somewhere to go.
+  find('.delete').hidden = category.id === 'generated';
+  find('.delete').addEventListener('click', () => {
+    replaceSettings({
+      ...settings,
+      categories: settings.categories.filter((other) => other !== category),
+    });
+  });
+  return row;
+}
+
+/** Shows the settings, keeping the same category open. */
+function draw() {
+  const openId = list.querySelector('[open]')?.dataset.id;
+  githubSwitch.checked = settings.useGitHubCheck;
+  list.replaceChildren(...settings.categories.map(createRow));
+  for (const row of list.children) row.open = row.dataset.id === openId;
+  updateButtons();
+}
+
+/** Resets or deletes something, in a way that can be undone. */
+function replaceSettings(newSettings) {
+  previousSettings = settings;
+  settings = structuredClone(newSettings);
+  draw();
+  save();
+  // The button that was clicked is gone, so don't lose keyboard focus.
+  undoButton.focus();
+}
+
+function undo() {
+  settings = previousSettings;
+  previousSettings = null;
+  draw();
+  save();
+  getById('add').focus();
+}
+
+/** Adds a category at the top, so that it wins over the others. It is saved once edited. */
+function addCategory() {
+  const usedColors = settings.categories.map((category) => category.color);
+  const color =
+    NEW_COLORS.find((name) => !usedColors.includes(name)) ??
+    NEW_COLORS[settings.categories.length % NEW_COLORS.length];
+  const id = crypto.randomUUID();
+  previousSettings = null;
+  settings.categories.unshift({ id, name: 'New category', color, patterns: '' });
+  draw();
+
+  const row = list.firstElementChild;
+  row.open = true;
+  row.querySelector('.edit-name').select();
+}
+
+async function start() {
+  settings = await loadSettings();
+  draw();
+
+  githubSwitch.addEventListener('change', () => {
+    settings.useGitHubCheck = githubSwitch.checked;
+    previousSettings = null;
+    updateButtons();
+    save();
+  });
+  getById('add').addEventListener('click', addCategory);
+  undoButton.addEventListener('click', undo);
+  getById('resetAll').addEventListener('click', () => replaceSettings(fromStored({})));
+
+  // The popup closes as soon as you click elsewhere, so don't wait for the timer.
+  window.addEventListener('pagehide', () => {
+    if (saveTimer !== null) save();
+  });
+}
+
+start();
