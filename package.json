@@ -2,7 +2,7 @@
   "name": "pr-core-lines",
   "version": "0.1.0",
   "private": true,
-  "description": "Chrome extension that shows how much of a GitHub pull request is core code, tests or generated files.",
+  "description": "Chrome extension that shows how much of a GitHub pull request is core code, tests, docs or generated files.",
   "license": "MIT",
   "repository": "github:mylesmmurphy/pr-core-lines",
   "engines": {
@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 .",
-    "test": "node --test"
+    "test": "node --test \"test/*.test.js\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

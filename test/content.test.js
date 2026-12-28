@@ -11,13 +11,15 @@ const manifest = require('../extension/manifest.json');
 const EXTENSION = path.join(__dirname, '..', 'extension');
 const PULL_REQUEST = '/acme/app/pull/7';
 
+// In GitHub's format, which leaves out counts that are zero.
 const FILES = [
   { path: 'src/main.go', linesAdded: 1200, linesDeleted: 30 },
   { path: 'src/client.go', linesAdded: 500, linesDeleted: 5 },
   { path: 'src/main_test.go', linesAdded: 40, linesDeleted: 4 },
+  { path: 'README.md', linesAdded: 6 },
   { path: 'go.sum', linesAdded: 9, linesDeleted: 1 },
 ];
-const FILES_LABEL = 'Lines changed: 1749 additions & 40 deletions';
+const FILES_LABEL = 'Lines changed: 1755 additions & 40 deletions';
 
 function headerHtml(label) {
   return `
@@ -35,6 +37,7 @@ function openPage(t, options = {}) {
     files = FILES,
     generated = [],
     status = 200,
+    fileList,
   } = options;
   const requests = { list: 0, batches: [], running: 0, mostAtOnce: 0 };
 
@@ -54,9 +57,9 @@ function openPage(t, options = {}) {
     await new Promise((resolve) => setTimeout(resolve, 5));
     requests.running -= 1;
 
-    if (pathname === `${PULL_REQUEST}/page_data/base_comparison_info`) {
+    if (pathname === `${PULL_REQUEST}/page_data/file_tree`) {
       requests.list += 1;
-      return { ok: true, json: async () => ({ diffSummaries: files }) };
+      return { ok: true, json: async () => fileList ?? { diffs: files } };
     }
 
     assert.equal(pathname, `${PULL_REQUEST}/page_data/diff_entries`);
@@ -90,13 +93,16 @@ async function waitFor(check) {
 // Long enough for the extension to check the page a few more times.
 const waitForMoreChecks = () => new Promise((resolve) => setTimeout(resolve, 350));
 
-test('shows core, test and generated lines beside GitHub’s totals', async (t) => {
+test('shows the lines in each group beside GitHub’s totals', async (t) => {
   const page = openPage(t, { generated: ['src/client.go'] });
   await waitFor(() => page.findBadges().length === 1);
 
   const [badge] = page.findBadges();
-  assert.equal(badge.textContent, 'Core +1,200 −30 · Tests +40 −4 · Generated +509 −6');
-  assert.equal(badge.title, 'Files: 1 core, 1 tests, 2 generated');
+  assert.equal(
+    badge.textContent,
+    'Core +1,200 −30 · Tests +40 −4 · Docs +6 −0 · Generated +509 −6',
+  );
+  assert.equal(badge.title, 'Files: 1 core, 1 tests, 1 docs, 2 generated');
   assert.equal(badge.previousElementSibling.className, 'totals');
 });
 
@@ -109,7 +115,7 @@ test('loads the counts once, not on every check', async (t) => {
   assert.equal(page.findBadges().length, 1);
 });
 
-test('asks GitHub only about files the patterns leave as core', async (t) => {
+test('asks GitHub only about files that match no glob', async (t) => {
   const page = openPage(t);
   await waitFor(() => page.findBadges().length === 1);
 
@@ -120,7 +126,6 @@ test('splits big PRs into batches of 40, at most 4 at once', async (t) => {
   const files = Array.from({ length: 401 }, (_, i) => ({
     path: `src/a, b & c/${i}%.go`,
     linesAdded: 1,
-    linesDeleted: 0,
   }));
   const page = openPage(t, { files, label: 'Lines changed: 401 additions & 0 deletions' });
   await waitFor(() => page.findBadges().length === 1);
@@ -133,7 +138,7 @@ test('splits big PRs into batches of 40, at most 4 at once', async (t) => {
 
 test('counts deleted files as core', async (t) => {
   const page = openPage(t, {
-    files: [{ path: 'deleted/old.go', linesAdded: 0, linesDeleted: 12 }],
+    files: [{ path: 'deleted/old.go', linesDeleted: 12 }],
     label: 'Lines changed: 0 additions & 12 deletions',
   });
   await waitFor(() => page.findBadges().length === 1);
@@ -150,10 +155,17 @@ test('says so when GitHub refuses the request', async (t) => {
   assert.match(badge.title, /^GitHub returned 406 for /);
 });
 
+test('says so when GitHub changes the file list’s format', async (t) => {
+  const page = openPage(t, { fileList: { files: FILES } });
+  await waitFor(() => page.findBadges().length === 1);
+
+  assert.equal(page.findBadges()[0].title, "GitHub's file list has changed format");
+});
+
 test('shows no number when the file list doesn’t match GitHub’s totals', async (t) => {
   const mismatches = {
     'Lines changed: 9,000 additions & 40 deletions': '+9,000 −40',
-    'Lines changed: 1749 additions & 1 deletion': '+1,749 −1',
+    'Lines changed: 1755 additions & 1 deletion': '+1,755 −1',
   };
 
   for (const [label, shown] of Object.entries(mismatches)) {
@@ -164,7 +176,7 @@ test('shows no number when the file list doesn’t match GitHub’s totals', asy
     assert.equal(badge.textContent, 'Core count unavailable');
     assert.equal(
       badge.title,
-      `GitHub's file list adds up to +1,749 −40, but the page says ${shown}`,
+      `GitHub's file list adds up to +1,755 −40, but the page says ${shown}`,
     );
   }
 });
@@ -183,9 +195,9 @@ test('loads again when the PR’s totals change', async (t) => {
   const page = openPage(t, { files });
   await waitFor(() => page.findBadges().length === 1);
 
-  files.push({ path: 'src/extra.go', linesAdded: 1, linesDeleted: 0 });
+  files.push({ path: 'src/extra.go', linesAdded: 1 });
   page.document.querySelector('.totals .sr-only').textContent =
-    'Lines changed: 1750 additions & 40 deletions';
+    'Lines changed: 1756 additions & 40 deletions';
   await waitFor(() => page.findBadges()[0]?.textContent.startsWith('Core +1,701 −35 '));
 
   assert.equal(page.findBadges().length, 1);
