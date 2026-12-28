@@ -35,3 +35,27 @@ The pill lives in a [shadow root](https://developer.mozilla.org/en-US/docs/Web/A
 ## Settings
 
 Settings are saved with `chrome.storage.sync`. Only what differs from the defaults is stored, so better default patterns in a new version still reach everyone who hasn't changed them. Each category is stored on its own, because Chrome limits each item to about 8 KB.
+
+## Sharing settings
+
+**Export** in the settings panel turns the settings into JSON, and **Import** reads it back. It leaves out whatever matches the defaults:
+
+```json
+{
+  "version": 1,
+  "useGitHubCheck": true,
+  "categories": [
+    { "name": "Stories", "color": "purple", "patterns": ["*.stories.tsx", "/.storybook/"] },
+    { "builtIn": "generated" },
+    { "builtIn": "tests", "name": "Checks" },
+    { "builtIn": "docs" }
+  ]
+}
+```
+
+- **Order matters.** Each file goes in the first category that matches.
+- **Built-in categories** are `generated`, `tests` and `docs`. Add a `name` or `patterns` to change one, or leave out `tests` or `docs` to delete it. If `generated` is missing, it goes last.
+- **Your own categories** need a `name` and `patterns`. The `color` is optional: purple, teal, pink, yellow, coral or lime.
+- **`useGitHubCheck`** is on if you leave it out.
+
+Importing replaces all settings. The JSON is checked first, so if something is wrong, the panel says what and nothing changes. The code is in [`extension/share.js`](../extension/share.js).

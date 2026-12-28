@@ -33,6 +33,7 @@ To try your changes, load the `extension` folder as the [README](README.md#insta
 | `extension/content.js`    | Decides what to load and when                                           |
 | `extension/pill.js`       | The pill and popover. `pill-styles.js` has their styles                 |
 | `extension/settings.js`   | Saves and loads the settings                                            |
+| `extension/share.js`      | Turns settings into JSON to share, and back                             |
 | `extension/settings.html` | The settings panel, with `settings-panel.js` and `settings.css`         |
 | `extension/background.js` | Opens the settings panel from the popover                               |
 | `test/`                   | Unit tests                                                              |

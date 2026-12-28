@@ -5,6 +5,7 @@ const globals = require('globals');
 const SHARED_NAMES = [
   'CORE',
   'DEFAULT_CATEGORIES',
+  'NEW_COLORS',
   'PILL_STYLES',
   'addUpLines',
   'createClassifier',
@@ -14,6 +15,7 @@ const SHARED_NAMES = [
   'fetchGeneratedPaths',
   'findHeaderTotals',
   'findPullRequestUrl',
+  'fromJson',
   'fromStored',
   'isDefaultCategory',
   'isTooLong',
@@ -21,7 +23,9 @@ const SHARED_NAMES = [
   'onSettingsChange',
   'orderForDisplay',
   'parseGlobs',
+  'pickColor',
   'saveSettings',
+  'toJson',
   'toStored',
   'tokenizeLine',
 ];

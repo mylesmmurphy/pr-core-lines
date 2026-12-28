@@ -355,3 +355,117 @@ test.describe('the settings button in the popover', () => {
     await (await tab).close();
   });
 });
+
+test.describe('sharing settings', () => {
+  const getDialog = (page, name) => page.getByRole('dialog', { name });
+  const getImported = (page) => page.getByRole('textbox', { name: 'Settings to import' });
+  const JSON_TO_IMPORT = JSON.stringify({
+    version: 1,
+    useGitHubCheck: false,
+    categories: [{ name: 'Stories', patterns: ['*.stories.tsx'] }, { builtIn: 'generated' }],
+  });
+
+  test('copies the settings as they are now', async ({ settingsPage: page }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await addCategory(page, 'Stories', '*.stories.tsx');
+    await getButton(page, 'Export').click();
+    await expect(getButton(page, 'Copy')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(getButton(page, 'Copied')).toBeVisible();
+
+    const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+    expect(copied).toEqual({
+      version: 1,
+      useGitHubCheck: true,
+      categories: [
+        { name: 'Stories', color: 'purple', patterns: ['*.stories.tsx'] },
+        { builtIn: 'generated' },
+        { builtIn: 'tests' },
+        { builtIn: 'docs' },
+      ],
+    });
+  });
+
+  test('imports a downloaded file', async ({ settingsPage: page }) => {
+    await addCategory(page, 'Größe', '# 100%25\n*.größe');
+    await getButton(page, 'Export').click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download' }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe('pr-core-lines.json');
+    await getButton(page, 'Close').click();
+    await getButton(page, 'Reset all settings').click();
+    await expect(getRows(page)).toHaveCount(3);
+
+    await getButton(page, 'Import').click();
+    const choosing = page.waitForEvent('filechooser');
+    await getButton(page, 'Choose file').click();
+    await (await choosing).setFiles(await download.path());
+    await expect(getImported(page)).toHaveValue(/"Größe"[^]*"# 100%25"/);
+    await getDialog(page, 'Import settings').getByRole('button', { name: 'Import' }).click();
+    await expect(getRows(page).locator('.name')).toHaveText([
+      'Größe',
+      'Generated',
+      'Tests',
+      'Docs',
+    ]);
+  });
+
+  test('imports pasted settings, and can undo it', async ({ settingsPage: page, extension }) => {
+    await getButton(page, 'Import').click();
+    await expect(getImported(page)).toBeFocused();
+    await getImported(page).fill(JSON_TO_IMPORT);
+    await getDialog(page, 'Import settings').getByRole('button', { name: 'Import' }).click();
+    await expect(getDialog(page, 'Import settings')).toBeHidden();
+    await expect(getRows(page).locator('.name')).toHaveText(['Stories', 'Generated']);
+    await expect(getSwitch(page)).not.toBeChecked();
+    await expect.poll(async () => (await extension.getStored()).useGitHubCheck).toBe(false);
+
+    await expect(getButton(page, 'Undo')).toBeFocused();
+    await getButton(page, 'Undo').click();
+    await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests', 'Docs']);
+    await expect.poll(extension.getStored).toEqual({});
+  });
+
+  test('explains a mistake, and changes nothing', async ({ settingsPage: page, extension }) => {
+    await getButton(page, 'Import').click();
+    await getImported(page).fill('{ "categories": [{ "name": "API" }] }');
+    await getDialog(page, 'Import settings').getByRole('button', { name: 'Import' }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      '"API" needs a list of patterns, such as ["*.md"].',
+    );
+    await page.keyboard.press('Escape');
+
+    await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests', 'Docs']);
+    expect(await extension.getStored()).toEqual({});
+  });
+
+  test('chooses files in a tab, since a popup may close', async ({
+    settingsPage: page,
+    extension,
+  }) => {
+    await page.evaluate(() => (chrome.extension.getViews = () => [window]));
+    await getButton(page, 'Import').click();
+    const opening = page.context().waitForEvent('page');
+    await getButton(page, 'Choose file').click();
+    const tab = await opening;
+
+    await expect(tab).toHaveURL(`${extension.settingsUrl}#import`);
+    await expect(getImported(tab)).toBeFocused();
+    await tab.close();
+  });
+
+  test('an import applies to an open pull request', async ({ github, settingsPage }) => {
+    await github.open();
+    await expect(github.pill).toHaveText('Core+1,700−35');
+
+    await getButton(settingsPage, 'Import').click();
+    await getImported(settingsPage).fill(
+      '{ "categories": [{ "name": "Client", "patterns": ["client.go"] }, { "builtIn": "tests" }] }',
+    );
+    await getDialog(settingsPage, 'Import settings')
+      .getByRole('button', { name: 'Import' })
+      .click();
+    await expect(github.pill).toHaveText('Core+1,206−30');
+  });
+});

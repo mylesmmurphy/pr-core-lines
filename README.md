@@ -11,7 +11,7 @@ It adds a pill next to GitHub's own totals with just the core lines. Click it fo
 
 - **No access token.** It uses your normal GitHub session, so it works on any pull request you can open.
 - **Private.** It contacts only github.com, with no tracking and no server of its own. See [Privacy](PRIVACY.md).
-- **Yours to adjust.** Change what counts as tests, docs or generated, or add your own categories.
+- **Yours to adjust.** Change what counts as tests, docs or generated, add your own categories, and share them with your team.
 - **At home on GitHub.** It follows your GitHub theme, and works from the keyboard and with screen readers.
 
 ## Install
@@ -47,7 +47,8 @@ Click the extension's toolbar icon, or the gear in the popover. Changes save by 
 
 - **Categories:** open one to rename it, change its patterns or delete it. **Add category** puts a new one at the top, so it wins over the others.
 - **GitHub's generated check:** turn it off to sort files by path alone. The count then appears sooner, but some generated files count as core.
-- **Undo and reset:** you can undo a reset or delete until your next change.
+- **Export and Import:** share your settings with your team, as text to paste or as a [JSON file](docs/how-it-works.md#sharing-settings).
+- **Undo and reset:** you can undo a reset, delete or import until your next change.
 
 Core is always whatever is left over. Generated can't be deleted, because GitHub's check needs it.
 

@@ -37,7 +37,43 @@
         </div>
       </div>
 
-      <button id="resetAll" class="link" type="button" hidden>Reset all settings</button>
+      <div id="footer" class="actions">
+        <button id="export" type="button">Export</button>
+        <button id="import" type="button">Import</button>
+        <button id="resetAll" class="link" type="button" hidden>Reset all settings</button>
+      </div>
+
+      <dialog id="exportDialog" aria-labelledby="exportTitle">
+        <h2 id="exportTitle">Export settings</h2>
+        <p class="note">Share this with your team, to paste into Import.</p>
+        <textarea id="exported" class="json" aria-label="Your settings" readonly></textarea>
+        <form class="actions" method="dialog">
+          <button>Close</button>
+          <span class="space"></span>
+          <a id="download" class="button" download="pr-core-lines.json">Download</a>
+          <button id="copy" class="primary" type="button" autofocus>Copy</button>
+        </form>
+      </dialog>
+
+      <dialog id="importDialog" aria-labelledby="importTitle">
+        <h2 id="importTitle">Import settings</h2>
+        <p class="note">This replaces your settings. You can undo it.</p>
+        <textarea
+          id="imported"
+          class="json"
+          aria-label="Settings to import"
+          placeholder="Paste exported settings here"
+          spellcheck="false"
+        ></textarea>
+        <p id="importError" class="note failed" role="alert"></p>
+        <form class="actions" method="dialog">
+          <button>Cancel</button>
+          <span class="space"></span>
+          <button id="chooseFile" type="button">Choose file</button>
+          <button id="confirmImport" class="primary" type="button">Import</button>
+        </form>
+        <input id="file" type="file" accept=".json" hidden />
+      </dialog>
     </main>
 
     <template>
@@ -75,6 +111,7 @@
     <script src="globs.js"></script>
     <script src="classify.js"></script>
     <script src="settings.js"></script>
+    <script src="share.js"></script>
     <script src="settings-panel.js"></script>
   </body>
 </html>

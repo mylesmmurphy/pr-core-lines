@@ -2,9 +2,6 @@
 
 const SAVE_DELAY_MS = 400;
 
-// The colours for new categories, which settings.css defines.
-const NEW_COLORS = ['purple', 'teal', 'pink', 'yellow', 'coral', 'lime'];
-
 const getById = (id) => document.getElementById(id);
 const statusLine = getById('status');
 const undoButton = getById('undo');
@@ -14,7 +11,7 @@ const template = document.querySelector('template');
 
 let settings;
 
-// The settings before the last reset or delete, for the Undo button.
+// The settings before the last reset, delete or import, for the Undo button.
 let previousSettings = null;
 
 let saveTimer = null;
@@ -123,7 +120,7 @@ function draw() {
   updateButtons();
 }
 
-/** Resets or deletes something, in a way that can be undone. */
+/** Resets, deletes or imports something, in a way that can be undone. */
 function replaceSettings(newSettings) {
   previousSettings = settings;
   settings = structuredClone(newSettings);
@@ -143,18 +140,66 @@ function undo() {
 
 /** Adds a category at the top, so that it wins over the others. It is saved once edited. */
 function addCategory() {
-  const usedColors = settings.categories.map((category) => category.color);
-  const color =
-    NEW_COLORS.find((name) => !usedColors.includes(name)) ??
-    NEW_COLORS[settings.categories.length % NEW_COLORS.length];
-  const id = crypto.randomUUID();
   previousSettings = null;
-  settings.categories.unshift({ id, name: 'New category', color, patterns: '' });
+  settings.categories.unshift({
+    id: crypto.randomUUID(),
+    name: 'New category',
+    color: pickColor(settings.categories),
+    patterns: '',
+  });
   draw();
 
   const row = list.firstElementChild;
   row.open = true;
   row.querySelector('.edit-name').select();
+}
+
+function openExport() {
+  const json = toJson(settings);
+  getById('exported').value = json;
+  getById('download').href = `data:application/json,${encodeURIComponent(json)}`;
+  getById('copy').textContent = 'Copy';
+  getById('exportDialog').showModal();
+}
+
+async function copyExport() {
+  await navigator.clipboard.writeText(getById('exported').value);
+  getById('copy').textContent = 'Copied';
+}
+
+function openImport() {
+  getById('imported').value = '';
+  getById('importError').textContent = '';
+  getById('importDialog').showModal();
+  getById('imported').focus();
+}
+
+function chooseFile() {
+  // Picking a file can close the toolbar popup before the file arrives, so use a tab there.
+  const isPopup = chrome.extension.getViews({ type: 'popup' }).includes(window);
+  if (isPopup) chrome.tabs.create({ url: 'settings.html#import' });
+  else getById('file').click();
+}
+
+async function readFile() {
+  const [file] = getById('file').files;
+  if (!file) return;
+  getById('imported').value = await file.text();
+  getById('importError').textContent = '';
+  // So that choosing the same file again counts as a change.
+  getById('file').value = '';
+}
+
+function confirmImport() {
+  let imported;
+  try {
+    imported = fromJson(getById('imported').value);
+  } catch (error) {
+    getById('importError').textContent = error.message;
+    return;
+  }
+  getById('importDialog').close();
+  replaceSettings(imported);
 }
 
 async function start() {
@@ -171,12 +216,20 @@ async function start() {
   undoButton.addEventListener('click', undo);
   getById('resetAll').addEventListener('click', () => replaceSettings(fromStored({})));
 
+  getById('export').addEventListener('click', openExport);
+  getById('copy').addEventListener('click', copyExport);
+  getById('import').addEventListener('click', openImport);
+  getById('chooseFile').addEventListener('click', chooseFile);
+  getById('file').addEventListener('change', readFile);
+  getById('confirmImport').addEventListener('click', confirmImport);
+
   // The popup closes as soon as you click elsewhere, so don't wait for the timer.
   window.addEventListener('pagehide', () => {
     if (saveTimer !== null) save();
   });
 
   document.querySelector('main').inert = false;
+  if (location.hash === '#import') openImport();
 }
 
 start();
