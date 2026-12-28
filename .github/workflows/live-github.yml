@@ -1,0 +1,33 @@
+name: Live GitHub check
+
+# The extension depends on requests that GitHub doesn't document. This runs it on the real
+# site every week. If it fails, GitHub emails whoever last changed the schedule below.
+
+on:
+  schedule:
+    - cron: '23 7 * * 1' # Mondays at 07:23 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - extension/github.js
+      - test/live/**
+      - .github/workflows/live-github.yml
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps --no-shell chromium
+      - run: npm run test:live
