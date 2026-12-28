@@ -99,7 +99,7 @@ const PILL_STYLES = `
   }
 
   .bar .placeholder {
-    width: 100%;
+    flex-grow: 1;
     height: 100%;
   }
 
