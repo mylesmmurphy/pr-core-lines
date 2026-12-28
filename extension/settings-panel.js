@@ -175,6 +175,8 @@ async function start() {
   window.addEventListener('pagehide', () => {
     if (saveTimer !== null) save();
   });
+
+  document.querySelector('main').inert = false;
 }
 
 start();

@@ -61,6 +61,22 @@ test.describe('the settings panel', () => {
     });
   });
 
+  test('can’t be used until the saved settings have loaded', async ({ settingsPage: page }) => {
+    await page.addInitScript(() => {
+      const storage = chrome.storage.sync;
+      const get = storage.get.bind(storage);
+      storage.get = async (...keys) => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return get(...keys);
+      };
+    });
+    await page.reload();
+
+    // This waits until the button can be clicked. A click that is too early would be lost.
+    await getButton(page, 'Add category').click();
+    await expect(getName(page)).toBeFocused();
+  });
+
   test('gives each new category its own colour', async ({ settingsPage: page }) => {
     for (let i = 0; i < 6; i += 1) await getButton(page, 'Add category').click();
 
