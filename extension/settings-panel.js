@@ -154,24 +154,21 @@ function addCategory() {
   row.querySelector('.edit-name').select();
 }
 
-function openExport() {
+function openShare(part) {
   const json = toJson(settings);
   getById('exported').value = json;
   getById('download').href = `data:application/json,${encodeURIComponent(json)}`;
   getById('copy').textContent = 'Copy';
-  getById('exportDialog').showModal();
+  getById('imported').value = '';
+  getById('importError').textContent = '';
+
+  document.querySelector(`[name="share"][value="${part}"]`).checked = true;
+  getById('shareDialog').showModal();
 }
 
 async function copyExport() {
   await navigator.clipboard.writeText(getById('exported').value);
   getById('copy').textContent = 'Copied';
-}
-
-function openImport() {
-  getById('imported').value = '';
-  getById('importError').textContent = '';
-  getById('importDialog').showModal();
-  getById('imported').focus();
 }
 
 function chooseFile() {
@@ -198,7 +195,7 @@ function confirmImport() {
     getById('importError').textContent = error.message;
     return;
   }
-  getById('importDialog').close();
+  getById('shareDialog').close();
   replaceSettings(imported);
 }
 
@@ -216,9 +213,8 @@ async function start() {
   undoButton.addEventListener('click', undo);
   getById('resetAll').addEventListener('click', () => replaceSettings(fromStored({})));
 
-  getById('export').addEventListener('click', openExport);
+  getById('share').addEventListener('click', () => openShare('export'));
   getById('copy').addEventListener('click', copyExport);
-  getById('import').addEventListener('click', openImport);
   getById('chooseFile').addEventListener('click', chooseFile);
   getById('file').addEventListener('change', readFile);
   getById('confirmImport').addEventListener('click', confirmImport);
@@ -228,8 +224,8 @@ async function start() {
     if (saveTimer !== null) save();
   });
 
-  document.querySelector('main').inert = false;
-  if (location.hash === '#import') openImport();
+  document.body.inert = false;
+  if (location.hash === '#import') openShare('import');
 }
 
 start();

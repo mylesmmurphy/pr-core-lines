@@ -103,7 +103,7 @@ header,
 }
 
 header {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 h1,
@@ -117,10 +117,11 @@ h2 {
 }
 
 .heading {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .heading + .note {
+  margin-top: -4px;
   margin-bottom: 8px;
 }
 
@@ -173,18 +174,37 @@ button.link:hover {
   text-decoration: underline;
 }
 
-button.delete {
-  margin-left: auto;
+/* An icon with no border, which its label and tooltip explain. */
+.icon-button {
+  flex: none;
+  width: 28px;
+  padding: 5px;
+  border: 0;
+  background: none;
+  color: var(--fgColor-muted);
+}
+
+.icon-button.delete:hover {
   color: var(--fgColor-danger);
 }
 
-#footer {
-  align-items: center;
-  margin-top: 12px;
+.icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
-#resetAll {
-  margin-left: auto;
+/* Lines up the icon, rather than the space around it, with the right edge. */
+header,
+.heading,
+.name-row {
+  margin-right: -6px;
 }
 
 :focus-visible {
@@ -193,16 +213,29 @@ button.delete {
 }
 
 .editor label {
-  display: block;
-  margin-bottom: 8px;
   font-size: 12px;
   font-weight: 600;
 }
 
-.editor .inline {
+.name-row,
+.name-row label {
   display: flex;
   align-items: center;
+}
+
+.name-row {
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.name-row label {
+  flex: 1;
   gap: 8px;
+}
+
+/* With no icons beside it, the field reaches the same edge as the box below. */
+.name-row:not(:has(.icon-button:not([hidden]))) {
+  margin-right: 0;
 }
 
 .editor input,
@@ -231,7 +264,7 @@ button.delete {
 .editor-box {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  height: 100px;
+  height: 136px;
   min-height: 46px;
   padding: 0;
   overflow: auto;
@@ -394,11 +427,12 @@ summary::after {
 
 .actions {
   display: flex;
+  justify-content: flex-end;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 12px;
 }
 
-/* Export and import */
+/* The share dialog */
 
 dialog {
   width: calc(100% - 32px);
@@ -410,6 +444,11 @@ dialog {
   color: inherit;
 }
 
+/* The toolbar popup is as tall as the page, so make room for the dialog and an error in it. */
+body:has(dialog[open]) {
+  min-height: 420px;
+}
+
 dialog::backdrop {
   background: rgb(0 0 0 / 40%);
 }
@@ -418,7 +457,7 @@ dialog::backdrop {
   display: block;
   width: 100%;
   height: 170px;
-  margin-top: 8px;
+  margin: 8px 0;
   padding: 4px 8px;
   border: 1px solid var(--borderColor-default);
   border-radius: 6px;
@@ -429,13 +468,48 @@ dialog::backdrop {
   resize: none;
 }
 
-.space {
-  flex: 1;
+#importError {
+  overflow-wrap: anywhere;
 }
 
-#importError:not(:empty) {
-  margin-top: 8px;
-  overflow-wrap: anywhere;
+.tabs {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--controlTrack-bgColor);
+}
+
+.tabs label {
+  flex: 1;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tabs label:has(:checked) {
+  border-color: var(--borderColor-default);
+  background: var(--bgColor-default);
+  font-weight: 600;
+}
+
+.tabs label:has(:focus-visible) {
+  outline: 2px solid var(--fgColor-accent);
+  outline-offset: 1px;
+}
+
+.tabs input {
+  position: absolute;
+  opacity: 0;
+}
+
+dialog:has([value='export']:checked) .import,
+dialog:has([value='import']:checked) .export {
+  display: none;
 }
 
 @media (forced-colors: active) {

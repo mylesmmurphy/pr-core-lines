@@ -38,7 +38,7 @@ Settings are saved with `chrome.storage.sync`. Only what differs from the defaul
 
 ## Sharing settings
 
-**Export** in the settings panel turns the settings into JSON, and **Import** reads it back. It leaves out whatever matches the defaults:
+The share icon in the settings panel exports the settings as JSON and imports them again. The JSON leaves out whatever matches the defaults:
 
 ```json
 {

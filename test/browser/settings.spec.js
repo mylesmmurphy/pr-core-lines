@@ -90,7 +90,7 @@ test.describe('the settings panel', () => {
 
   test('deletes a category, and can undo it', async ({ settingsPage: page, extension }) => {
     await openCategory(page, 'Docs');
-    await getButton(page, 'Delete').click();
+    await getButton(page, 'Delete category').click();
     await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests']);
     await expect.poll(extension.getStored).toEqual({ order: ['generated', 'tests'] });
 
@@ -104,7 +104,7 @@ test.describe('the settings panel', () => {
     await addCategory(page, 'Stories', '*.stories.tsx');
     await expect.poll(async () => Object.keys(await extension.getStored())).toHaveLength(2);
 
-    await getButton(page, 'Delete').click();
+    await getButton(page, 'Delete category').click();
     await expect.poll(extension.getStored).toEqual({});
   });
 
@@ -112,16 +112,16 @@ test.describe('the settings panel', () => {
     await openCategory(page, 'Generated');
 
     await expect(getPatterns(page)).toBeVisible();
-    await expect(getButton(page, 'Delete')).toBeHidden();
+    await expect(getButton(page, 'Delete category')).toBeHidden();
   });
 
   test('resets one category, and can undo it', async ({ settingsPage: page, extension }) => {
     await openCategory(page, 'Docs');
     await getPatterns(page).fill('guide/');
     await openCategory(page, 'Tests');
-    await expect(getButton(page, 'Reset')).toBeHidden();
+    await expect(getButton(page, 'Reset category')).toBeHidden();
     await getPatterns(page).fill('checks/');
-    await getButton(page, 'Reset').click();
+    await getButton(page, 'Reset category').click();
     await expect(getPatterns(page)).toHaveValue(/^# Test folders\ntest\/\n/);
     await expect
       .poll(async () => Object.keys(await extension.getStored()))
@@ -268,10 +268,10 @@ test.describe('on an open pull request', () => {
     await expect(github.pill).toHaveText('Core+1,700−35');
 
     await openCategory(settingsPage, 'Tests');
-    await getButton(settingsPage, 'Delete').click();
+    await getButton(settingsPage, 'Delete category').click();
     await expect(github.pill).toHaveText('Core+1,740−39');
     await openCategory(settingsPage, 'Docs');
-    await getButton(settingsPage, 'Delete').click();
+    await getButton(settingsPage, 'Delete category').click();
     await expect.poll(() => github.requests.batches).toHaveLength(3);
     expect(github.requests.batches.slice(1)).toEqual([['src/main_test.go'], ['README.md']]);
 
@@ -357,7 +357,10 @@ test.describe('the settings button in the popover', () => {
 });
 
 test.describe('sharing settings', () => {
-  const getDialog = (page, name) => page.getByRole('dialog', { name });
+  const openImport = async (page) => {
+    await getButton(page, 'Share settings').click();
+    await page.getByRole('radio', { name: 'Import' }).check();
+  };
   const getImported = (page) => page.getByRole('textbox', { name: 'Settings to import' });
   const JSON_TO_IMPORT = JSON.stringify({
     version: 1,
@@ -368,7 +371,7 @@ test.describe('sharing settings', () => {
   test('copies the settings as they are now', async ({ settingsPage: page }) => {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await addCategory(page, 'Stories', '*.stories.tsx');
-    await getButton(page, 'Export').click();
+    await getButton(page, 'Share settings').click();
     await expect(getButton(page, 'Copy')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(getButton(page, 'Copied')).toBeVisible();
@@ -388,7 +391,7 @@ test.describe('sharing settings', () => {
 
   test('imports a downloaded file', async ({ settingsPage: page }) => {
     await addCategory(page, 'Größe', '# 100%25\n*.größe');
-    await getButton(page, 'Export').click();
+    await getButton(page, 'Share settings').click();
     const downloading = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download' }).click();
     const download = await downloading;
@@ -397,12 +400,12 @@ test.describe('sharing settings', () => {
     await getButton(page, 'Reset all settings').click();
     await expect(getRows(page)).toHaveCount(3);
 
-    await getButton(page, 'Import').click();
+    await openImport(page);
     const choosing = page.waitForEvent('filechooser');
     await getButton(page, 'Choose file').click();
     await (await choosing).setFiles(await download.path());
     await expect(getImported(page)).toHaveValue(/"Größe"[^]*"# 100%25"/);
-    await getDialog(page, 'Import settings').getByRole('button', { name: 'Import' }).click();
+    await getButton(page, 'Import settings').click();
     await expect(getRows(page).locator('.name')).toHaveText([
       'Größe',
       'Generated',
@@ -412,11 +415,10 @@ test.describe('sharing settings', () => {
   });
 
   test('imports pasted settings, and can undo it', async ({ settingsPage: page, extension }) => {
-    await getButton(page, 'Import').click();
-    await expect(getImported(page)).toBeFocused();
+    await openImport(page);
     await getImported(page).fill(JSON_TO_IMPORT);
-    await getDialog(page, 'Import settings').getByRole('button', { name: 'Import' }).click();
-    await expect(getDialog(page, 'Import settings')).toBeHidden();
+    await getButton(page, 'Import settings').click();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await expect(getRows(page).locator('.name')).toHaveText(['Stories', 'Generated']);
     await expect(getSwitch(page)).not.toBeChecked();
     await expect.poll(async () => (await extension.getStored()).useGitHubCheck).toBe(false);
@@ -428,9 +430,9 @@ test.describe('sharing settings', () => {
   });
 
   test('explains a mistake, and changes nothing', async ({ settingsPage: page, extension }) => {
-    await getButton(page, 'Import').click();
+    await openImport(page);
     await getImported(page).fill('{ "categories": [{ "name": "API" }] }');
-    await getDialog(page, 'Import settings').getByRole('button', { name: 'Import' }).click();
+    await getButton(page, 'Import settings').click();
     await expect(page.getByRole('alert')).toHaveText(
       '"API" needs a list of patterns, such as ["*.md"].',
     );
@@ -440,18 +442,33 @@ test.describe('sharing settings', () => {
     expect(await extension.getStored()).toEqual({});
   });
 
+  test('fits in the toolbar panel, also with an error', async ({ settingsPage: page }) => {
+    await openImport(page);
+    await getImported(page).fill('{ "categories": [{ "name": "API" "patterns": [] }] }');
+    await getButton(page, 'Import settings').click();
+    await expect(page.getByRole('alert')).toContainText("This isn't valid JSON.");
+    // Chrome makes the panel as tall as the page.
+    const height = await page.evaluate(() => document.body.offsetHeight);
+    await page.setViewportSize({ width: 360, height });
+
+    const hidden = await page
+      .getByRole('dialog')
+      .evaluate((dialog) => dialog.scrollHeight - dialog.clientHeight);
+    expect(hidden).toBe(0);
+  });
+
   test('chooses files in a tab, since a popup may close', async ({
     settingsPage: page,
     extension,
   }) => {
     await page.evaluate(() => (chrome.extension.getViews = () => [window]));
-    await getButton(page, 'Import').click();
+    await openImport(page);
     const opening = page.context().waitForEvent('page');
     await getButton(page, 'Choose file').click();
     const tab = await opening;
 
     await expect(tab).toHaveURL(`${extension.settingsUrl}#import`);
-    await expect(getImported(tab)).toBeFocused();
+    await expect(getImported(tab)).toBeVisible();
     await tab.close();
   });
 
@@ -459,13 +476,11 @@ test.describe('sharing settings', () => {
     await github.open();
     await expect(github.pill).toHaveText('Core+1,700−35');
 
-    await getButton(settingsPage, 'Import').click();
+    await openImport(settingsPage);
     await getImported(settingsPage).fill(
       '{ "categories": [{ "name": "Client", "patterns": ["client.go"] }, { "builtIn": "tests" }] }',
     );
-    await getDialog(settingsPage, 'Import settings')
-      .getByRole('button', { name: 'Import' })
-      .click();
+    await getButton(settingsPage, 'Import settings').click();
     await expect(github.pill).toHaveText('Core+1,206−30');
   });
 });
