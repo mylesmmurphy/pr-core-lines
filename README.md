@@ -40,7 +40,7 @@ Before a file counts as core, the extension asks GitHub whether it is generated.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" width="300" align="right" alt="The settings panel, with a switch for GitHub's generated check and a list of categories. A category called Stories is open, showing its name and patterns.">
+  <img src="docs/images/settings-light.png" width="270" align="right" alt="The settings panel, with a switch for GitHub's generated check and a list of categories. A category called Stories is open, showing its name and patterns.">
 </picture>
 
 Click the extension's toolbar icon, or the gear in the popover. Changes save by themselves and apply to open pull requests straight away.
@@ -51,7 +51,7 @@ Click the extension's toolbar icon, or the gear in the popover. Changes save by 
 
 Core is always whatever is left over. Generated can't be deleted, because GitHub's check needs it.
 
-Patterns work like lines in a `.gitignore` file:
+Patterns work like lines in a `.gitignore` file. Lines starting with `#` are comments. Unlike in `.gitignore`, square brackets are ordinary characters, so `pages/[id].tsx` works as written.
 
 | Pattern           | Matches                                                        |
 | ----------------- | -------------------------------------------------------------- |
@@ -61,8 +61,6 @@ Patterns work like lines in a `.gitignore` file:
 | `src/**/*.gen.ts` | A path from the top of the repo. `**` is any number of folders |
 | `*Test.{java,kt}` | Either ending                                                  |
 | `!tests/helpers/` | An exception to the lines above it                             |
-
-Lines starting with `#` are comments. Unlike in `.gitignore`, square brackets are ordinary characters, so `pages/[id].tsx` works as written.
 
 ## Known limits
 
