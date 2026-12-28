@@ -19,9 +19,27 @@ module.exports = [
     languageOptions: { globals: { createMatcher: 'readonly' } },
   },
   {
+    files: ['extension/pill.js'],
+    languageOptions: { globals: { PILL_STYLES: 'readonly' } },
+  },
+  {
     files: ['extension/content.js'],
     languageOptions: {
-      globals: { DEFAULT_GLOBS: 'readonly', addUpLines: 'readonly', createClassifier: 'readonly' },
+      globals: {
+        DEFAULT_GLOBS: 'readonly',
+        addUpLines: 'readonly',
+        createClassifier: 'readonly',
+        createPill: 'readonly',
+        fetchFiles: 'readonly',
+        fetchGeneratedPaths: 'readonly',
+        findHeaderTotals: 'readonly',
+        findPullRequestUrl: 'readonly',
+      },
     },
+  },
+  {
+    // Parts of these tests run inside the page.
+    files: ['test/browser/**/*.js'],
+    languageOptions: { globals: globals.browser },
   },
 ];

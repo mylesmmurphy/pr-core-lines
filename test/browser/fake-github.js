@@ -1,0 +1,162 @@
+// Loads the real extension in Chromium, against a stand-in for github.com. Nothing here
+// touches the network. The pages keep only the parts of GitHub's markup that matter.
+
+const path = require('node:path');
+const { test: base, chromium, expect } = require('@playwright/test');
+
+const EXTENSION = path.join(__dirname, '..', '..', 'extension');
+const PULL_REQUEST = 'https://github.com/acme/app/pull/7';
+
+// In GitHub's format, which leaves out counts that are zero.
+const FILES = [
+  { path: 'src/main.go', linesAdded: 1200, linesDeleted: 30 },
+  { path: 'src/client.go', linesAdded: 500, linesDeleted: 5 },
+  { path: 'src/main_test.go', linesAdded: 40, linesDeleted: 4 },
+  { path: 'README.md', linesAdded: 6 },
+  { path: 'go.sum', linesAdded: 9, linesDeleted: 1 },
+];
+
+function totalsHtml(className, { added, deleted }) {
+  return `
+    <div class="${className}" style="display: flex; align-items: center; gap: 4px">
+      <span aria-hidden="true">+${added}</span><span aria-hidden="true">-${deleted}</span>
+      <span class="sr-only">Lines changed: ${added} additions &amp; ${deleted} deletions</span>
+    </div>`;
+}
+
+// GitHub has two page headers: the classic one, and the one in its Overview preview.
+const HEADERS = {
+  classic: (totals) => `
+    <nav style="display: flex; justify-content: space-between">
+      <a href="#">Conversation</a>
+      <div>${totalsHtml('d-flex flex-items-center gap-1', totals)}</div>
+    </nav>`,
+  overview: (totals) => `
+    <div style="display: flex; gap: 8px">
+      <span class="sr-only">Base branch:</span><a href="#">main</a>
+      ${totalsHtml('diffStat', totals)}
+    </div>
+    <nav><a href="#">Overview</a></nav>`,
+};
+
+function pageHtml(header) {
+  return `<!doctype html>
+    <title>Fake GitHub</title>
+    <style>.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; }</style>
+    <h1>A pull request</h1>
+    <div data-component="PageHeader">${header}</div>
+    <p style="height: 600px">The conversation</p>`;
+}
+
+/** What the stand-in GitHub serves. Tests change these before or after opening a page. */
+class FakeGitHub {
+  layout = 'classic';
+  files = FILES;
+  generated = [];
+  totals = null;
+  fileList = null;
+  status = 200;
+  isOffline = false;
+  requests = { list: 0, batches: [], running: 0, mostAtOnce: 0 };
+  #hold = Promise.resolve();
+
+  constructor(page) {
+    this.page = page;
+    this.pill = page.getByRole('button', { name: /^Core lines/ });
+    this.breakdown = page.getByRole('dialog', { name: 'Changed lines by group' });
+  }
+
+  /** The totals GitHub shows, which normally match the files. */
+  getTotals() {
+    const sum = (name) => this.files.reduce((total, file) => total + (file[name] ?? 0), 0);
+    return this.totals ?? { added: sum('linesAdded'), deleted: sum('linesDeleted') };
+  }
+
+  /** Makes requests wait until the returned function is called. */
+  holdRequests() {
+    let release;
+    this.#hold = new Promise((resolve) => (release = resolve));
+    return release;
+  }
+
+  open(url = PULL_REQUEST) {
+    return this.page.goto(url);
+  }
+
+  /** Replaces the page header, as GitHub does when it redraws. */
+  redrawHeader() {
+    const header = HEADERS[this.layout](this.getTotals());
+    return this.page.evaluate((html) => {
+      document.querySelector('[data-component="PageHeader"]').innerHTML = html;
+    }, header);
+  }
+
+  async answer(route) {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (!url.pathname.includes('/page_data/')) {
+      const header = HEADERS[this.layout](this.getTotals());
+      return route.fulfill({ contentType: 'text/html', body: pageHtml(header) });
+    }
+
+    await this.#hold;
+    if (this.isOffline) return route.abort();
+    if (this.status !== 200) return route.fulfill({ status: this.status });
+    if (request.headers()['x-requested-with'] !== 'XMLHttpRequest') {
+      return route.fulfill({ status: 406 });
+    }
+
+    if (url.href === `${PULL_REQUEST}/page_data/file_tree`) {
+      this.requests.list += 1;
+      return route.fulfill({ json: this.fileList ?? { diffs: this.files } });
+    }
+    return this.#answerGenerated(route, url);
+  }
+
+  async #answerGenerated(route, url) {
+    this.requests.running += 1;
+    this.requests.mostAtOnce = Math.max(this.requests.mostAtOnce, this.requests.running);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    this.requests.running -= 1;
+
+    const paths = url.searchParams.get('paths').split(',').map(decodeURIComponent);
+    this.requests.batches.push(paths);
+    const entries = paths.map((file) => ({
+      path: file,
+      newTreeEntry: file.startsWith('deleted/')
+        ? null
+        : { isGenerated: this.generated.includes(file) },
+    }));
+    return route.fulfill({ json: entries });
+  }
+}
+
+const test = base.extend({
+  // One browser per worker, since starting it is the slow part.
+  browserWithExtension: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const context = await chromium.launchPersistentContext('', {
+        channel: 'chromium',
+        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
+      });
+      await use(context);
+      await context.close();
+    },
+    { scope: 'worker' },
+  ],
+
+  page: async ({ browserWithExtension }, use) => {
+    const page = await browserWithExtension.newPage();
+    await use(page);
+    await page.close();
+  },
+
+  github: async ({ page }, use) => {
+    const github = new FakeGitHub(page);
+    await page.route('**/*', (route) => github.answer(route));
+    await use(github);
+  },
+});
+
+module.exports = { test, expect, FILES, PULL_REQUEST };
