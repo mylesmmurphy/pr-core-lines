@@ -33,6 +33,20 @@ async function save() {
   }
 }
 
+/** Fills the layer behind a text box with the same text, in colour. */
+function drawColors(layer, text) {
+  const pieces = text.split('\n').flatMap((line) => {
+    const tokens = tokenizeLine(line).map(({ kind, text: tokenText }) => {
+      const piece = document.createElement('span');
+      piece.className = kind;
+      piece.textContent = tokenText;
+      return piece;
+    });
+    return [...tokens, '\n'];
+  });
+  layer.replaceChildren(...pieces);
+}
+
 /** Shows which buttons apply now. */
 function updateButtons() {
   undoButton.hidden = previousSettings === null;
@@ -60,6 +74,7 @@ function createRow(category) {
     find('.name').textContent = category.name;
     find('.count').textContent = `${count} ${count === 1 ? 'pattern' : 'patterns'}`;
     find('.reset').hidden = !original || isDefaultCategory(category);
+    drawColors(find('.colors'), category.patterns);
   }
 
   row.dataset.id = category.id;

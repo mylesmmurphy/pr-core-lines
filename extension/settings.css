@@ -7,6 +7,9 @@
   --fgColor-muted: light-dark(#59636e, #9198a1);
   --fgColor-accent: light-dark(#0969da, #4493f8);
   --fgColor-danger: light-dark(#d1242f, #f85149);
+  --fgColor-success: light-dark(#1a7f37, #3fb950);
+  --syntax-constant: light-dark(#0550ae, #79c0ff);
+  --syntax-keyword: light-dark(#cf222e, #ff7b72);
   --bgColor-default: light-dark(#fff, #0d1117);
   --bgColor-muted: light-dark(#f6f8fa, #151b23);
   --borderColor-default: light-dark(#d1d9e0, #3d444d);
@@ -66,7 +69,7 @@ strong {
 }
 
 code,
-textarea {
+.editor-box {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -177,7 +180,7 @@ button.delete {
 }
 
 .editor input,
-textarea {
+.editor-box {
   display: block;
   width: 100%;
   margin-top: 4px;
@@ -195,8 +198,61 @@ textarea {
   font-family: inherit;
 }
 
-textarea {
+/* A text box can't colour its own text. So the text is drawn in colour behind it, and the box
+   itself is see-through, apart from the cursor. Both share one grid cell, which grows with the
+   text, and the box around them scrolls. */
+
+.editor-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 118px;
+  min-height: 46px;
+  padding: 0;
+  overflow: auto;
+  font-weight: 400;
   resize: vertical;
+}
+
+.editor-box:focus-within {
+  outline: 2px solid var(--fgColor-accent);
+  outline-offset: 1px;
+}
+
+.colors,
+textarea {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  font: inherit;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+textarea {
+  overflow: hidden;
+  outline: none;
+  background: none;
+  caret-color: var(--fgColor-default);
+  color: transparent;
+  resize: none;
+}
+
+textarea::selection {
+  background: rgb(9 105 218 / 30%);
+  color: transparent;
+}
+
+.comment {
+  color: var(--fgColor-success);
+}
+
+.wildcard {
+  color: var(--syntax-constant);
+}
+
+.exception {
+  color: var(--syntax-keyword);
 }
 
 /* The switch */
@@ -239,6 +295,7 @@ textarea {
 
 .switch input:checked::before {
   margin-left: 22px;
+  background: #fff;
   box-shadow: none;
 }
 
@@ -321,5 +378,10 @@ summary::after {
 
   .dot {
     forced-color-adjust: none;
+  }
+
+  /* The text box shows its own text here, so don't draw it twice. */
+  .colors {
+    visibility: hidden;
   }
 }

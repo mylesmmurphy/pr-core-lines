@@ -44,6 +44,20 @@ function parseGlobs(text) {
   return lines.filter((line) => line && !line.startsWith('#'));
 }
 
+/** Splits one line into pieces to colour: its comment, exception mark, wildcards and plain text. */
+function tokenizeLine(line) {
+  if (line.trim().startsWith('#')) return [{ kind: 'comment', text: line }];
+
+  const [exception] = line.match(/^\s*!/) ?? [''];
+  // Splitting on a group keeps the wildcards, as every second part.
+  const parts = line.slice(exception.length).split(/(\*+|\?|\{[^{}]*\})/);
+  const tokens = [
+    { kind: 'exception', text: exception },
+    ...parts.map((text, i) => ({ kind: i % 2 === 1 ? 'wildcard' : 'plain', text })),
+  ];
+  return tokens.filter((token) => token.text !== '');
+}
+
 /** Returns a function that says whether a path matches the globs. The last matching line wins. */
 function createMatcher(text) {
   const rules = parseGlobs(text).map((line) => {

@@ -23,6 +23,7 @@ const SHARED_NAMES = [
   'parseGlobs',
   'saveSettings',
   'toStored',
+  'tokenizeLine',
 ];
 
 module.exports = [

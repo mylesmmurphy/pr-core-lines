@@ -165,6 +165,59 @@ test.describe('the settings panel', () => {
   });
 });
 
+test.describe('the colours in a pattern box', () => {
+  const getColors = (page) => page.locator('[open] .colors');
+  const LONG_LINE = `/${'a-long-folder-name/'.repeat(8)}*.{js,ts}`;
+
+  test('follow what you type', async ({ settingsPage: page }) => {
+    await openCategory(page, 'Docs');
+    await getPatterns(page).fill('# Notes\n!*.{md,mdx}');
+
+    await expect(getColors(page).locator('.comment')).toHaveText('# Notes');
+    await expect(getColors(page).locator('.exception')).toHaveText('!');
+    await expect(getColors(page).locator('.wildcard')).toHaveText(['*', '{md,mdx}']);
+    await expect(getColors(page).locator('.comment')).toHaveCSS('color', 'rgb(26, 127, 55)');
+  });
+
+  test('line up with the text, also when it wraps', async ({ settingsPage: page }) => {
+    await openCategory(page, 'Docs');
+    await getPatterns(page).fill(`# Notes\n${LONG_LINE}\n\n  !*.md\n\n\n\n`);
+
+    const [colors, text] = await page.locator('[open] .editor-box > *').evaluateAll((layers) =>
+      layers.map((layer) => {
+        const { font, padding, letterSpacing, tabSize, whiteSpace, overflowWrap } =
+          getComputedStyle(layer);
+        return {
+          position: layer.getBoundingClientRect().toJSON(),
+          neededHeight: layer.scrollHeight,
+          styles: { font, padding, letterSpacing, tabSize, whiteSpace, overflowWrap },
+        };
+      }),
+    );
+    expect(colors).toEqual(text);
+  });
+
+  test('scroll with the text, keeping the cursor in view', async ({ settingsPage: page }) => {
+    await openCategory(page, 'Docs');
+    await getPatterns(page).fill('');
+    await getPatterns(page).pressSequentially(`${LONG_LINE}\n${'*.md\n'.repeat(12)}`);
+
+    const box = await page.locator('[open] .editor-box').evaluate((element) => {
+      const [colors, text] = element.children;
+      return {
+        distanceFromEnd: element.scrollHeight - element.clientHeight - element.scrollTop,
+        isScrolled: element.scrollTop > 0,
+        heightDifference: colors.offsetHeight - text.offsetHeight,
+        hiddenText: text.scrollHeight - text.clientHeight,
+      };
+    });
+    expect(box.isScrolled).toBe(true);
+    expect(box.distanceFromEnd).toBeLessThan(10);
+    expect(box.heightDifference).toBe(0);
+    expect(box.hiddenText).toBe(0);
+  });
+});
+
 test.describe('on an open pull request', () => {
   test('a new category applies straight away, without asking GitHub again', async ({
     github,

@@ -2,7 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./load-scripts.js');
 
-const { createMatcher } = loadScripts(['globs.js'], ['createMatcher']);
+const { createMatcher, tokenizeLine } = loadScripts(
+  ['globs.js'],
+  ['createMatcher', 'tokenizeLine'],
+);
 
 function check(globs, { matches = [], misses = [] }) {
   const isMatch = createMatcher(globs.join('\n'));
@@ -70,4 +73,21 @@ test('! makes an exception, and the last matching line wins', () => {
 test('ignores blank lines, comments and spaces around a glob', () => {
   check(['', '  ', '# *.js', '  *.ts  '], { matches: ['a.ts'], misses: ['a.js', '# a.js', ''] });
   check([], { misses: ['a.js'] });
+});
+
+test('splits a line into the pieces to colour', () => {
+  const describe = (line) => tokenizeLine(line).map(({ kind, text }) => `${kind} ${text}`);
+
+  assert.deepEqual(describe('  # *.js'), ['comment   # *.js']);
+  assert.deepEqual(describe('!src/**/*.{js,ts}'), [
+    'exception !',
+    'plain src/',
+    'wildcard **',
+    'plain /',
+    'wildcard *',
+    'plain .',
+    'wildcard {js,ts}',
+  ]);
+  assert.deepEqual(describe('a!b#c[d]{e'), ['plain a!b#c[d]{e']);
+  assert.deepEqual(describe(''), []);
 });
