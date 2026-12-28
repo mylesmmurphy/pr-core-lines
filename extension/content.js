@@ -4,6 +4,8 @@ const BADGE_CLASS = 'pr-core-lines';
 const FILES_PER_REQUEST = 40;
 const REQUESTS_AT_ONCE = 4;
 
+const classify = createClassifier(DEFAULT_GLOBS);
+
 // One entry per PR and line totals: { totals } or { error } once loaded, {} while loading.
 // New totals (after a push, say) make a new key, which loads the counts again.
 const results = new Map();
@@ -57,16 +59,27 @@ async function fetchGeneratedPaths(pullRequestUrl, paths) {
   return generated;
 }
 
+// Gets every changed file with its line counts, using the request behind GitHub's file tree.
+async function fetchFiles(pullRequestUrl) {
+  const { diffs } = await fetchJson(`${pullRequestUrl}/page_data/file_tree`);
+  if (!Array.isArray(diffs)) throw new Error("GitHub's file list has changed format");
+
+  return diffs.map((file) => ({
+    path: file.path,
+    // GitHub leaves out counts that are zero.
+    added: file.linesAdded ?? 0,
+    deleted: file.linesDeleted ?? 0,
+  }));
+}
+
 async function loadTotals(pullRequestUrl, { added, deleted }) {
-  const { diffSummaries: files } = await fetchJson(
-    `${pullRequestUrl}/page_data/base_comparison_info`,
-  );
+  const files = await fetchFiles(pullRequestUrl);
 
   // Don't show a confident number if the file list is incomplete or out of date.
   const listed = { added: 0, deleted: 0 };
   for (const file of files) {
-    listed.added += file.linesAdded;
-    listed.deleted += file.linesDeleted;
+    listed.added += file.added;
+    listed.deleted += file.deleted;
   }
   if (listed.added !== added || listed.deleted !== deleted) {
     throw new Error(
@@ -74,8 +87,8 @@ async function loadTotals(pullRequestUrl, { added, deleted }) {
     );
   }
 
-  const unsorted = files.map((file) => file.path).filter((path) => classifyPath(path) === 'core');
-  return addUpLines(files, await fetchGeneratedPaths(pullRequestUrl, unsorted));
+  const unsorted = files.map((file) => file.path).filter((path) => classify(path) === 'core');
+  return addUpLines(files, classify, await fetchGeneratedPaths(pullRequestUrl, unsorted));
 }
 
 function getResult(pullRequestUrl, label) {
@@ -111,14 +124,17 @@ function createBadge({ key, totals, error }) {
     return badge;
   }
 
-  const core = document.createElement('strong');
-  core.className = 'fgColor-default';
-  core.textContent = `Core ${formatLines(totals.core)}`;
+  const { core, tests, docs, generated } = totals;
+  const coreLines = document.createElement('strong');
+  coreLines.className = 'fgColor-default';
+  coreLines.textContent = `Core ${formatLines(core)}`;
   badge.append(
-    core,
-    ` · Tests ${formatLines(totals.tests)} · Generated ${formatLines(totals.generated)}`,
+    coreLines,
+    ` · Tests ${formatLines(tests)}`,
+    ` · Docs ${formatLines(docs)}`,
+    ` · Generated ${formatLines(generated)}`,
   );
-  badge.title = `Files: ${totals.core.files} core, ${totals.tests.files} tests, ${totals.generated.files} generated`;
+  badge.title = `Files: ${core.files} core, ${tests.files} tests, ${docs.files} docs, ${generated.files} generated`;
   return badge;
 }
 

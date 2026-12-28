@@ -2,11 +2,11 @@
   "manifest_version": 3,
   "name": "PR Core Lines",
   "version": "0.1.0",
-  "description": "Shows how much of a GitHub pull request is core code, tests or generated files.",
+  "description": "Shows how much of a GitHub pull request is core code, tests, docs or generated files.",
   "content_scripts": [
     {
       "matches": ["https://github.com/*"],
-      "js": ["classify.js", "content.js"]
+      "js": ["globs.js", "classify.js", "content.js"]
     }
   ]
 }

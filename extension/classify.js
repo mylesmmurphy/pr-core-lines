@@ -1,70 +1,115 @@
-// Edit the two lists below to change what counts as generated or as tests.
-// Each pattern is matched against the file's full path, e.g. "src/app/main.ts".
-// Generated is checked first, then tests. Everything else is core, unless
-// GitHub itself says the file is generated (see content.js).
+// Sorts files into groups by path. Edit DEFAULT_GLOBS to change what goes where;
+// globs.js explains the syntax.
 
-const GENERATED_PATTERNS = [
-  // Lockfiles
-  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|deno\.lock)$/,
-  /(^|\/)(Cargo\.lock|Gemfile\.lock|composer\.lock|Podfile\.lock|Package\.resolved|pubspec\.lock|mix\.lock|flake\.lock)$/,
-  /(^|\/)(poetry\.lock|uv\.lock|pdm\.lock|Pipfile\.lock|go\.sum|go\.work\.sum|gradle\.lockfile|packages\.lock\.json)$/,
-  /(^|\/)\.terraform\.lock\.hcl$/,
+// The first group with a matching glob wins, so a README in a test folder counts as a test.
+// Files that match nothing are core, unless GitHub says they are generated (see content.js).
+const DEFAULT_GLOBS = {
+  generated: [
+    '# Lockfiles',
+    'package-lock.json',
+    'npm-shrinkwrap.json',
+    'yarn.lock',
+    'pnpm-lock.yaml',
+    'bun.lock',
+    'bun.lockb',
+    'deno.lock',
+    'Cargo.lock',
+    'Gemfile.lock',
+    'composer.lock',
+    'Podfile.lock',
+    'Package.resolved',
+    'pubspec.lock',
+    'mix.lock',
+    'flake.lock',
+    'poetry.lock',
+    'uv.lock',
+    'pdm.lock',
+    'Pipfile.lock',
+    'go.sum',
+    'go.work.sum',
+    'gradle.lockfile',
+    'packages.lock.json',
+    '.terraform.lock.hcl',
 
-  // Generated code
-  /(^|\/)(__generated__|generated)\//,
-  /[._]generated\.[^/]+$/,
-  /(^|\/)zz_generated[^/]*$/,
-  /\.pb\.(go|cc|h)$/,
-  /\.pb\.gw\.go$/,
-  /_pb2(_grpc)?\.pyi?$/,
-  /\.g\.(dart|cs)$/,
-  /\.freezed\.dart$/,
-  /\.designer\.cs$/i,
+    '# Generated code',
+    '__generated__/',
+    'generated/',
+    '*.generated.*',
+    '*_generated.*',
+    'zz_generated*',
+    '*.pb.{go,cc,h}',
+    '*.pb.gw.go',
+    '*_pb2.{py,pyi}',
+    '*_pb2_grpc.{py,pyi}',
+    '*.g.{dart,cs}',
+    '*.freezed.dart',
+    '*.{designer,Designer}.cs',
 
-  // Build output and snapshots
-  /\.min\.(js|css)$/,
-  /\.(js|css)\.map$/,
-  /\.snap$/,
-];
+    '# Build output and snapshots',
+    '*.min.{js,css}',
+    '*.{js,css}.map',
+    '*.snap',
+  ],
 
-const TEST_PATTERNS = [
-  // Test folders
-  /(^|\/)(tests?|__tests__|__mocks__|spec|e2e|testdata|testing|fixtures|__fixtures__)\//,
-  /(^|\/)src\/(androidTest|integrationTest|testFixtures)\//,
-  /(^|\/)[^/]+(Tests|UITests)\//,
+  tests: [
+    '# Test folders',
+    'test/',
+    'tests/',
+    'spec/',
+    'e2e/',
+    '__tests__/',
+    '__mocks__/',
+    '__fixtures__/',
+    'fixtures/',
+    'testdata/',
+    'testing/',
+    'androidTest/',
+    'integrationTest/',
+    'testFixtures/',
+    '*Tests/',
 
-  // Test file names
-  /[._-](test|spec)\.[^/]+$/,
-  /_test\.(go|py|rb|exs|dart|cc|cpp|c|rs)$/,
-  /(^|\/)test_[^/]+\.py$/,
-  /(^|\/)conftest\.py$/,
-  /_spec\.rb$/,
-  /[a-z0-9]Tests?\.(java|kt|kts|scala|groovy|cs|swift|php|m|mm)$/,
-];
+    '# Test files',
+    '*.{test,spec}.*',
+    '*-{test,spec}.*',
+    '*_{test,spec}.*',
+    'test_*.py',
+    'conftest.py',
+    '*{Test,Tests}.{java,kt,kts,scala,groovy,cs,swift,php,m,mm}',
+  ],
 
-const GROUPS = ['core', 'tests', 'generated'];
+  docs: ['/docs/', '*.{md,mdx,rst,adoc}', 'LICENSE*', 'CHANGELOG*'],
+};
 
-function classifyPath(path) {
-  if (GENERATED_PATTERNS.some((pattern) => pattern.test(path))) return 'generated';
-  if (TEST_PATTERNS.some((pattern) => pattern.test(path))) return 'tests';
-  return 'core';
+/** Returns a function that gives a path's group: "generated", "tests", "docs" or "core". */
+function createClassifier(globsByGroup) {
+  const groups = Object.entries(globsByGroup).map(([name, globs]) => ({
+    name,
+    matches: createMatcher(globs),
+  }));
+
+  return (path) => groups.find((group) => group.matches(path))?.name ?? 'core';
 }
 
-// files: [{ path, linesAdded, linesDeleted }]
-// generatedPaths: Set of paths that GitHub says are generated
-function addUpLines(files, generatedPaths = new Set()) {
+/**
+ * Adds up the files and lines in each group.
+ *
+ * @param {{ path: string, added: number, deleted: number }[]} files
+ * @param {(path: string) => string} classify from createClassifier
+ * @param {Set<string>} generatedPaths files that GitHub says are generated. Only moves core files
+ */
+function addUpLines(files, classify, generatedPaths) {
   const totals = {};
-  for (const group of GROUPS) totals[group] = { files: 0, added: 0, deleted: 0 };
+  for (const group of ['core', 'tests', 'docs', 'generated']) {
+    totals[group] = { files: 0, added: 0, deleted: 0 };
+  }
 
   for (const file of files) {
-    let group = classifyPath(file.path);
+    let group = classify(file.path);
     if (group === 'core' && generatedPaths.has(file.path)) group = 'generated';
+
     totals[group].files += 1;
-    totals[group].added += file.linesAdded;
-    totals[group].deleted += file.linesDeleted;
+    totals[group].added += file.added;
+    totals[group].deleted += file.deleted;
   }
   return totals;
 }
-
-// Lets the unit tests load this file. The browser has no `module`.
-if (typeof module !== 'undefined') module.exports = { classifyPath, addUpLines };
