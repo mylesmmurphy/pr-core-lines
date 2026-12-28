@@ -45,7 +45,7 @@ Before a file counts as core, the extension asks GitHub whether it is generated.
 
 Click the extension's toolbar icon, or the gear in the popover. Changes save by themselves and apply to open pull requests straight away.
 
-- **Categories:** open one to rename it, change its patterns or delete it. The **+** adds one at the top, so it wins over the others.
+- **Categories:** open one to change its patterns or delete it, or click the pencil to rename it. The **+** adds one at the top, so it wins over the others.
 - **GitHub's generated check:** turn it off to sort files by path alone. The count then appears sooner, but some generated files count as core.
 - **Share:** the icon at the top right exports your settings for your team to import, as text to paste or as a [JSON file](docs/how-it-works.md#sharing-settings).
 - **Undo and reset:** you can undo a reset, delete or import until your next change.

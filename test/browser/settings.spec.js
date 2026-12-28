@@ -3,7 +3,7 @@ const { test, expect } = require('./fake-github.js');
 const getSwitch = (page) => page.getByRole('switch', { name: /GitHub's generated check/ });
 const getRows = (page) => page.locator('details');
 const getButton = (page, name) => page.getByRole('button', { name, exact: true });
-const getName = (page) => page.getByRole('textbox', { name: 'Name' });
+const getName = (page) => page.getByRole('textbox', { name: 'Category name' });
 const getPatterns = (page) => page.getByRole('textbox', { name: 'Patterns' });
 
 /** Opens a category to edit it, which closes any other. */
@@ -30,6 +30,7 @@ test.describe('the settings panel', () => {
   test('saves changes by itself, and shows them next time', async ({ settingsPage: page }) => {
     await openCategory(page, 'Tests');
     await getPatterns(page).fill('checks/');
+    await getButton(page, 'Rename category').click();
     await getName(page).fill('Checks');
     await expect(page.getByRole('status')).toHaveText('Saved');
     await getSwitch(page).click();
@@ -75,6 +76,82 @@ test.describe('the settings panel', () => {
     // This waits until the button can be clicked. A click that is too early would be lost.
     await getButton(page, 'Add category').click();
     await expect(getName(page)).toBeFocused();
+  });
+
+  test('renames a category in place', async ({ settingsPage: page, extension }) => {
+    await openCategory(page, 'Docs');
+    await getButton(page, 'Rename category').click();
+    await expect(getName(page)).toHaveValue('Docs');
+    await page.keyboard.type('Writing');
+    // Only works if the field can really be seen.
+    await getName(page).click({ timeout: 2000 });
+    await page.keyboard.press('Enter');
+    await expect(getName(page)).toBeHidden();
+    await expect(getButton(page, 'Rename category')).toBeFocused();
+    await expect(getRows(page).last().locator('.name')).toHaveText('Writing');
+    await expect
+      .poll(async () => (await extension.getStored())['category:docs']?.name)
+      .toBe('Writing');
+  });
+
+  test('keeps the old name on Escape, or if the new one is empty', async ({
+    settingsPage: page,
+  }) => {
+    await openCategory(page, 'Docs');
+    for (const [name, key] of [
+      ['Writing', 'Escape'],
+      ['  ', 'Enter'],
+    ]) {
+      await getButton(page, 'Rename category').click();
+      await getName(page).fill(name);
+      await page.keyboard.press(key);
+      await expect(getName(page)).toBeHidden();
+      await expect(getRows(page).last().locator('.name')).toHaveText('Docs');
+    }
+  });
+
+  test('goes from a new category’s name to its patterns', async ({ settingsPage: page }) => {
+    await getButton(page, 'Add category').click();
+    await page.keyboard.type('Stories');
+    await page.keyboard.press('Enter');
+
+    await expect(getPatterns(page)).toBeFocused();
+  });
+
+  test('shows the right cursor everywhere', async ({ settingsPage: page }) => {
+    const findWrongCursors = () =>
+      page.evaluate(() => {
+        const visible = [...document.querySelectorAll('body, body *')].filter((element) =>
+          element.checkVisibility({ visibilityProperty: true }),
+        );
+        return visible
+          .map((element) => {
+            const isClickable = element.closest('button, a, summary, .switch, .tabs label');
+            const isText = element.closest('textarea, input');
+            const isError = element.closest('#importError');
+            const expected = isClickable
+              ? 'pointer'
+              : isText
+                ? 'text'
+                : isError
+                  ? 'auto'
+                  : 'default';
+            const { cursor } = getComputedStyle(element);
+            return cursor === expected ? null : `${element.outerHTML.slice(0, 60)}: ${cursor}`;
+          })
+          .filter(Boolean);
+      });
+
+    await openCategory(page, 'Docs');
+    await getPatterns(page).fill('guide/');
+    expect(await findWrongCursors()).toEqual([]);
+    await getButton(page, 'Rename category').click();
+    expect(await findWrongCursors()).toEqual([]);
+    await getButton(page, 'Share settings').click();
+    expect(await findWrongCursors()).toEqual([]);
+    await page.getByRole('radio', { name: 'Import' }).check();
+    await getButton(page, 'Import settings').click();
+    expect(await findWrongCursors()).toEqual([]);
   });
 
   test('gives each new category its own colour', async ({ settingsPage: page }) => {

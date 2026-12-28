@@ -48,6 +48,22 @@ test('the loading state is still for people who ask for less motion', async ({ p
   expect(await getAnimations()).toBe(0);
 });
 
+test('shows a pointer over buttons, and no text cursor over the rest', async ({ github }) => {
+  await github.open();
+  await github.pill.click();
+  await expect(github.breakdown).toContainText('5 files changed');
+
+  const wrong = await github.breakdown.evaluate((breakdown) =>
+    [...breakdown.getRootNode().querySelectorAll('*')]
+      .filter((element) => {
+        const expected = element.closest('button') ? 'pointer' : 'default';
+        return element.tagName !== 'STYLE' && getComputedStyle(element).cursor !== expected;
+      })
+      .map((element) => element.outerHTML.slice(0, 60)),
+  );
+  expect(wrong).toEqual([]);
+});
+
 test('opens the breakdown, with every category in it', async ({ github }) => {
   github.generated = ['src/client.go'];
   await github.open();

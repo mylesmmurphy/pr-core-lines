@@ -77,6 +77,7 @@ const PILL_STYLES = `
     background: var(--overlay-bgColor, Canvas);
     box-shadow: var(--shadow-floating-small, none);
     color: var(--fgColor-default, CanvasText);
+    cursor: default;
     white-space: normal;
   }
 
@@ -117,7 +118,11 @@ const PILL_STYLES = `
     line-height: 20px;
   }
 
-  p { margin: 0 0 12px; }
+  /* An error, which people may want to select and copy. */
+  p {
+    margin: 0 0 12px;
+    cursor: auto;
+  }
 
   .bar {
     display: flex;

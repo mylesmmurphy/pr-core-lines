@@ -79,14 +79,34 @@ function createRow(category) {
     '--category-color',
     `var(--data-${category.color}-color-emphasis)`,
   );
-  nameField.value = category.name;
   patternsField.value = category.patterns;
   update();
 
-  nameField.addEventListener('input', () => {
-    category.name = nameField.value.trim() || 'Untitled';
+  // Renaming works like a title on GitHub: Enter keeps the new name, and Escape the old one.
+  let oldName;
+  function rename(name) {
+    category.name = name.trim() || oldName;
     update();
     handleEdit();
+  }
+  find('.rename').addEventListener('click', () => {
+    oldName = category.name;
+    nameField.value = oldName;
+    row.classList.add('renaming');
+    nameField.select();
+  });
+  nameField.addEventListener('input', () => rename(nameField.value));
+  nameField.addEventListener('blur', () => row.classList.remove('renaming'));
+  nameField.addEventListener('keydown', (event) => {
+    // While composing, such as in Japanese, these keys belong to the keyboard.
+    if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+    // Escape would also close the toolbar popup.
+    event.preventDefault();
+    if (event.key === 'Escape') rename(oldName);
+    nameField.blur();
+    // A new category needs patterns next.
+    if (category.patterns === '') patternsField.focus();
+    else find('.rename').focus();
   });
   patternsField.addEventListener('input', () => {
     category.patterns = patternsField.value;
@@ -151,7 +171,7 @@ function addCategory() {
 
   const row = list.firstElementChild;
   row.open = true;
-  row.querySelector('.edit-name').select();
+  row.querySelector('.rename').click();
 }
 
 function openShare(part) {

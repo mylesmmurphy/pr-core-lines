@@ -47,6 +47,7 @@ body {
   padding: 12px 16px;
   background: var(--bgColor-default);
   color: var(--fgColor-default);
+  cursor: default;
   font:
     14px/20px -apple-system,
     BlinkMacSystemFont,
@@ -202,8 +203,7 @@ button.link:hover {
 
 /* Lines up the icon, rather than the space around it, with the right edge. */
 header,
-.heading,
-.name-row {
+.heading {
   margin-right: -6px;
 }
 
@@ -215,46 +215,15 @@ header,
 .editor label {
   font-size: 12px;
   font-weight: 600;
+  line-height: 28px;
 }
 
-.name-row,
-.name-row label {
-  display: flex;
-  align-items: center;
-}
-
-.name-row {
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.name-row label {
-  flex: 1;
-  gap: 8px;
-}
-
-/* With no icons beside it, the field reaches the same edge as the box below. */
-.name-row:not(:has(.icon-button:not([hidden]))) {
-  margin-right: 0;
-}
-
-.editor input,
+.edit-name,
 .editor-box {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  padding: 4px 8px;
   border: 1px solid var(--borderColor-default);
   border-radius: 6px;
   background: var(--bgColor-default);
   color: inherit;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.editor input {
-  margin-top: 0;
-  font-family: inherit;
 }
 
 /* A text box can't colour its own text. So the text is drawn in colour behind it, and the box
@@ -266,9 +235,10 @@ header,
   grid-template-columns: minmax(0, 1fr);
   height: 136px;
   min-height: 46px;
-  padding: 0;
   overflow: auto;
+  font-size: 12px;
   font-weight: 400;
+  line-height: 18px;
   resize: vertical;
 }
 
@@ -295,6 +265,10 @@ header,
   caret-color: var(--fgColor-default);
   color: transparent;
   resize: none;
+}
+
+.edit-patterns::placeholder {
+  color: var(--fgColor-muted);
 }
 
 .edit-patterns::selection {
@@ -377,6 +351,7 @@ summary:hover {
 }
 
 details {
+  position: relative;
   border-bottom: 1px solid var(--borderColor-default);
 }
 
@@ -390,6 +365,52 @@ details {
 
 .count {
   flex: none;
+}
+
+/* The pencil goes right after the name, and the name field over it. */
+
+[open] > summary .name {
+  anchor-name: --open-name;
+}
+
+[open] > summary .count {
+  margin-left: 24px;
+}
+
+.rename,
+.edit-name {
+  position: absolute;
+  top: 4px;
+  position-anchor: --open-name;
+}
+
+.rename {
+  left: calc(anchor(right) + 2px);
+}
+
+.edit-name {
+  display: none;
+  left: calc(anchor(left) - 5px);
+  width: 180px;
+  height: 28px;
+  padding: 0 4px;
+  outline-offset: -1px;
+  font: inherit;
+  font-weight: 600;
+}
+
+.renaming .edit-name {
+  display: block;
+  /* Chrome would otherwise hide the field along with the name under it. */
+  position-visibility: always;
+}
+
+.renaming .rename {
+  display: none;
+}
+
+.renaming .name {
+  visibility: hidden;
 }
 
 .dot {
@@ -422,7 +443,15 @@ summary::after {
 }
 
 .editor {
-  padding: 4px 12px 12px;
+  position: relative;
+  padding: 0 12px 12px;
+}
+
+.tools {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  display: flex;
 }
 
 .actions {
@@ -470,6 +499,7 @@ dialog::backdrop {
 
 #importError {
   overflow-wrap: anywhere;
+  cursor: auto;
 }
 
 .tabs {
@@ -491,6 +521,10 @@ dialog::backdrop {
   cursor: pointer;
 }
 
+.tabs label:hover {
+  background: var(--button-bgColor-hover);
+}
+
 .tabs label:has(:checked) {
   border-color: var(--borderColor-default);
   background: var(--bgColor-default);
@@ -505,6 +539,7 @@ dialog::backdrop {
 .tabs input {
   position: absolute;
   opacity: 0;
+  cursor: pointer;
 }
 
 dialog:has([value='export']:checked) .import,
