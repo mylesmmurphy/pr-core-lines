@@ -1,8 +1,6 @@
 // The pill beside GitHub's totals, and the popover it opens. It only draws what it is given:
 // content.js decides what to load and when.
 
-const GROUP_NAMES = { core: 'Core', tests: 'Tests', docs: 'Docs', generated: 'Generated' };
-
 const pillStyleSheet = new CSSStyleSheet();
 pillStyleSheet.replaceSync(PILL_STYLES);
 
@@ -15,6 +13,13 @@ function createElement(tag, attributes = {}, ...children) {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
   element.append(...children);
+  return element;
+}
+
+/** Makes an element that knows its category's colour, for the styles to use. */
+function createColoredElement(tag, category, ...children) {
+  const element = createElement(tag, {}, ...children);
+  element.style.setProperty('--category-color', `var(--data-${category.color}-color-emphasis)`);
   return element;
 }
 
@@ -37,8 +42,9 @@ function drawPill(button, result) {
     return;
   }
 
-  const added = formatNumber(result.totals.core.added);
-  const deleted = formatNumber(result.totals.core.deleted);
+  const [core] = result.categories;
+  const added = formatNumber(core.added);
+  const deleted = formatNumber(core.deleted);
   button.setAttribute('aria-label', `Core lines: ${added} added, ${deleted} deleted`);
   button.replaceChildren(
     'Core',
@@ -47,33 +53,26 @@ function drawPill(button, result) {
   );
 }
 
-/**
- * A thin bar showing each group's share of the changed lines. The table says the same in words.
- * Without totals, it is the loading state.
- */
-function createBar(totals) {
+/** A thin bar showing each category's share of the lines. The table says the same in words. */
+function createBar(categories) {
   const bar = createElement('div', { class: 'bar', 'aria-hidden': 'true' });
-  if (!totals) {
-    bar.append(createPlaceholder());
-    return bar;
-  }
-
-  for (const group of Object.keys(GROUP_NAMES)) {
-    const lines = totals[group].added + totals[group].deleted;
+  for (const category of categories) {
+    const lines = category.added + category.deleted;
     if (lines === 0) continue;
 
-    const share = createElement('span', { class: group });
+    const share = createColoredElement('span', category);
     share.style.flexGrow = lines;
     bar.append(share);
   }
   return bar;
 }
 
-function createRow(group, { files, added, deleted }) {
-  return createElement(
+function createRow(category) {
+  const { name, files, added, deleted } = category;
+  return createColoredElement(
     'tr',
-    { class: group },
-    createElement('th', { scope: 'row' }, GROUP_NAMES[group]),
+    category,
+    createElement('th', { scope: 'row' }, name),
     createElement(
       'td',
       { class: 'muted' },
@@ -84,8 +83,8 @@ function createRow(group, { files, added, deleted }) {
   );
 }
 
-function createTable(totals) {
-  const columns = ['Group', 'Files', 'Added', 'Deleted'];
+function createTable(categories) {
+  const columns = ['Category', 'Files', 'Added', 'Deleted'];
   // Only screen readers need the headings: the rows explain themselves.
   const headings = columns.map((name) =>
     createElement(
@@ -94,94 +93,128 @@ function createTable(totals) {
       createElement('span', { class: 'visually-hidden' }, name),
     ),
   );
-  const rows = Object.keys(GROUP_NAMES).map((group) => createRow(group, totals[group]));
   return createElement(
     'table',
     {},
     createElement('thead', {}, createElement('tr', {}, ...headings)),
-    createElement('tbody', {}, ...rows),
+    createElement('tbody', {}, ...categories.map(createRow)),
   );
 }
 
-/** The table while loading: the same rows, so the popover keeps its size when the counts arrive. */
-function createLoadingTable() {
-  const table = createElement('table', { 'aria-hidden': 'true' });
-  for (const [group, name] of Object.entries(GROUP_NAMES)) {
-    table.append(
-      createElement(
-        'tr',
-        { class: group },
-        createElement('th', {}, name),
-        createElement('td', {}, createPlaceholder()),
-      ),
-    );
-  }
-  return table;
+/** The bar and table while loading. The same size, so nothing jumps when the counts arrive. */
+function createLoadingBreakdown(categories) {
+  const rows = categories.map((category) =>
+    createColoredElement(
+      'tr',
+      category,
+      createElement('th', {}, category.name),
+      createElement('td', {}, createPlaceholder()),
+    ),
+  );
+  return [
+    createElement('div', { class: 'bar', 'aria-hidden': 'true' }, createPlaceholder()),
+    createElement('table', { 'aria-hidden': 'true' }, createElement('tbody', {}, ...rows)),
+  ];
 }
 
-/** Fills the popover: every group's files and lines, or why they couldn't be counted. */
-function drawBreakdown(popover, result, onRetry) {
+/** Draws a gear: a ring, with a dashed circle around it for the teeth. */
+function createGearIcon() {
+  const createShape = (tag, attributes) => {
+    const shape = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value);
+    return shape;
+  };
+  const icon = createShape('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+  icon.append(
+    createShape('circle', { cx: 8, cy: 8, r: 4, 'stroke-width': 2 }),
+    createShape('circle', {
+      cx: 8,
+      cy: 8,
+      r: 6,
+      'stroke-width': 2,
+      pathLength: 16,
+      'stroke-dasharray': '1 1',
+    }),
+  );
+  return icon;
+}
+
+/** Returns the popover's content: what is in each category, or why it couldn't be counted. */
+function createBreakdown(result, retry) {
   if (result.state === 'loading') {
-    popover.replaceChildren(
-      createElement('h2', {}, 'Counting lines…'),
-      createBar(),
-      createLoadingTable(),
-    );
-    return;
+    return { title: 'Counting lines…', content: createLoadingBreakdown(result.categories) };
   }
 
   if (result.state === 'failed') {
-    const retry = createElement('button', { class: 'retry', type: 'button' }, 'Try again');
-    retry.addEventListener('click', () => {
-      // The button is about to go, so keep keyboard focus inside the popover.
-      popover.focus();
-      onRetry();
-    });
-    popover.replaceChildren(
-      createElement('h2', {}, "Couldn't count the lines"),
-      createElement('p', {}, result.message),
-      retry,
-    );
-    return;
+    const button = createElement('button', { class: 'retry', type: 'button' }, 'Try again');
+    button.addEventListener('click', retry);
+    return {
+      title: "Couldn't count the lines",
+      content: [createElement('p', {}, result.message), button],
+    };
   }
 
-  const files = Object.values(result.totals).reduce((sum, group) => sum + group.files, 0);
-  popover.replaceChildren(
-    createElement('h2', {}, `${formatNumber(files)} ${files === 1 ? 'file' : 'files'} changed`),
-    createBar(result.totals),
-    createTable(result.totals),
-  );
+  const files = result.categories.reduce((sum, category) => sum + category.files, 0);
+  return {
+    title: `${formatNumber(files)} ${files === 1 ? 'file' : 'files'} changed`,
+    content: [createBar(result.categories), createTable(result.categories)],
+  };
 }
 
 /**
  * Makes a pill to add to the page as `host`. Call `draw` with a result whenever it changes:
- * { state: 'loading' }, { state: 'failed', message } or { state: 'ready', totals }.
+ * { state: 'loading', categories }, { state: 'ready', categories } or { state: 'failed', message }.
+ * Core comes first in `categories`, and they have counts once ready (see addUpLines).
  */
-function createPill() {
+function createPill(onOpenSettings) {
   const host = createElement('span', { class: 'pr-core-lines' });
   const root = host.attachShadow({ mode: 'open' });
   root.adoptedStyleSheets = [pillStyleSheet];
 
   // The browser opens and closes the popover, handles Escape and returns focus by itself.
-  const button = createElement('button', {
+  const pill = createElement('button', {
     class: 'pill',
     type: 'button',
     popovertarget: 'breakdown',
     'aria-haspopup': 'dialog',
   });
-  const popover = createElement('div', {
-    id: 'breakdown',
-    class: 'breakdown',
-    popover: 'auto',
-    role: 'dialog',
-    'aria-label': 'Changed lines by group',
-    tabindex: '-1',
+  const title = createElement('h2');
+  const settings = createElement(
+    'button',
+    { class: 'settings', type: 'button', 'aria-label': 'Settings', title: 'Settings' },
+    createGearIcon(),
+  );
+  const content = createElement('div');
+  const popover = createElement(
+    'div',
+    {
+      id: 'breakdown',
+      class: 'breakdown',
+      popover: 'auto',
+      role: 'dialog',
+      'aria-label': 'Changed lines by category',
+      tabindex: '-1',
+    },
+    createElement('header', {}, title, settings),
+    content,
+  );
+  root.append(pill, popover);
+
+  settings.addEventListener('click', () => {
+    popover.hidePopover();
+    onOpenSettings();
   });
-  root.append(button, popover);
 
   function draw(result, onRetry) {
-    drawPill(button, result);
-    drawBreakdown(popover, result, onRetry);
+    drawPill(pill, result);
+
+    const breakdown = createBreakdown(result, () => {
+      // The button is about to go, so keep keyboard focus inside the popover.
+      popover.focus();
+      onRetry();
+    });
+    title.textContent = breakdown.title;
+    content.replaceChildren(...breakdown.content);
   }
   return { host, draw };
 }

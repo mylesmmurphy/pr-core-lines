@@ -6,8 +6,28 @@
   "content_scripts": [
     {
       "matches": ["https://github.com/*"],
-      "js": ["globs.js", "classify.js", "github.js", "pill-styles.js", "pill.js", "content.js"]
+      "js": [
+        "globs.js",
+        "classify.js",
+        "settings.js",
+        "github.js",
+        "pill-styles.js",
+        "pill.js",
+        "content.js"
+      ]
     }
   ],
-  "minimum_chrome_version": "129"
+  "minimum_chrome_version": "129",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "PR Core Lines settings",
+    "default_popup": "settings.html"
+  },
+  "options_ui": {
+    "page": "settings.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
 }

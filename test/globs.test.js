@@ -5,7 +5,7 @@ const { loadScripts } = require('./load-scripts.js');
 const { createMatcher } = loadScripts(['globs.js'], ['createMatcher']);
 
 function check(globs, { matches = [], misses = [] }) {
-  const isMatch = createMatcher(globs);
+  const isMatch = createMatcher(globs.join('\n'));
   for (const path of matches) assert.equal(isMatch(path), true, `${globs} should match ${path}`);
   for (const path of misses) assert.equal(isMatch(path), false, `${globs} should miss ${path}`);
 }
@@ -38,6 +38,12 @@ test('* and ? stay within one name, and ** crosses folders', () => {
   check(['v?.txt'], { matches: ['v1.txt'], misses: ['v.txt', 'v12.txt'] });
   check(['src/**/*.js'], { matches: ['src/a.js', 'src/lib/deep/a.js'], misses: ['a.js'] });
   check(['**/gen/api.ts'], { matches: ['gen/api.ts', 'a/b/gen/api.ts'], misses: ['regen/api.ts'] });
+});
+
+test('repeating **/ means the same as writing it once, and stays fast', () => {
+  const matches = createMatcher(`${'**/'.repeat(30)}x.ts`);
+  assert.equal(matches('a/b/x.ts'), true);
+  assert.equal(matches(`${'a/'.repeat(60)}y.ts`), false);
 });
 
 test('braces list alternatives', () => {

@@ -1,6 +1,30 @@
 const js = require('@eslint/js');
 const globals = require('globals');
 
+// Functions and constants that one of the extension's scripts defines and another uses.
+const SHARED_NAMES = [
+  'CORE',
+  'DEFAULT_CATEGORIES',
+  'PILL_STYLES',
+  'addUpLines',
+  'createClassifier',
+  'createMatcher',
+  'createPill',
+  'fetchFiles',
+  'fetchGeneratedPaths',
+  'findHeaderTotals',
+  'findPullRequestUrl',
+  'fromStored',
+  'isDefaultCategory',
+  'isTooLong',
+  'loadSettings',
+  'onSettingsChange',
+  'orderForDisplay',
+  'parseGlobs',
+  'saveSettings',
+  'toStored',
+];
+
 module.exports = [
   js.configs.recommended,
   {
@@ -11,35 +35,22 @@ module.exports = [
   {
     // Chrome loads these as plain scripts that share one scope, in the order manifest.json lists them.
     files: ['extension/**/*.js'],
-    languageOptions: { sourceType: 'script', globals: globals.browser },
-    rules: { 'no-unused-vars': ['error', { vars: 'local' }] },
-  },
-  {
-    files: ['extension/classify.js'],
-    languageOptions: { globals: { createMatcher: 'readonly' } },
-  },
-  {
-    files: ['extension/pill.js'],
-    languageOptions: { globals: { PILL_STYLES: 'readonly' } },
-  },
-  {
-    files: ['extension/content.js'],
     languageOptions: {
+      sourceType: 'script',
       globals: {
-        DEFAULT_GLOBS: 'readonly',
-        addUpLines: 'readonly',
-        createClassifier: 'readonly',
-        createPill: 'readonly',
-        fetchFiles: 'readonly',
-        fetchGeneratedPaths: 'readonly',
-        findHeaderTotals: 'readonly',
-        findPullRequestUrl: 'readonly',
+        ...globals.browser,
+        ...globals.webextensions,
+        ...Object.fromEntries(SHARED_NAMES.map((name) => [name, 'readonly'])),
       },
+    },
+    rules: {
+      'no-redeclare': ['error', { builtinGlobals: false }],
+      'no-unused-vars': ['error', { vars: 'local' }],
     },
   },
   {
     // Parts of these tests run inside the page.
     files: ['test/browser/**/*.js'],
-    languageOptions: { globals: globals.browser },
+    languageOptions: { globals: { ...globals.browser, ...globals.webextensions } },
   },
 ];

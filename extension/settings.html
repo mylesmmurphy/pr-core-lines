@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PR Core Lines settings</title>
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <header>
+      <h1>PR Core Lines</h1>
+      <p id="status" class="note" role="status"></p>
+      <button id="undo" class="link" type="button" hidden>Undo</button>
+    </header>
+
+    <main>
+      <label class="box switch">
+        <span>
+          <strong>Use GitHub's generated check</strong>
+          <span class="note">Includes <code>linguist-generated</code> files</span>
+        </span>
+        <input id="useGitHubCheck" type="checkbox" role="switch" />
+      </label>
+
+      <div class="heading">
+        <h2>Categories</h2>
+        <button id="add" type="button">Add category</button>
+      </div>
+      <p class="note">Each file goes in the first category that matches.</p>
+
+      <div class="box">
+        <div id="categories"></div>
+        <div class="row">
+          <span class="dot core"></span>
+          <span class="name">Core</span>
+          <span class="note">Everything else</span>
+        </div>
+      </div>
+
+      <button id="resetAll" class="link" type="button" hidden>Reset all settings</button>
+    </main>
+
+    <template>
+      <!-- Sharing a name means that opening one closes the others. -->
+      <details name="category">
+        <summary class="row">
+          <span class="dot"></span>
+          <span class="name"></span>
+          <span class="note count"></span>
+        </summary>
+        <div class="editor">
+          <label class="inline"
+            >Name <input class="edit-name" maxlength="20" autocomplete="off"
+          /></label>
+          <label>
+            Patterns <span class="note">one per line, like <code>.gitignore</code></span>
+            <textarea
+              class="edit-patterns"
+              rows="6"
+              spellcheck="false"
+              autocapitalize="off"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button class="reset" type="button">Reset</button>
+            <button class="delete" type="button">Delete</button>
+          </div>
+        </div>
+      </details>
+    </template>
+
+    <script src="globs.js"></script>
+    <script src="classify.js"></script>
+    <script src="settings.js"></script>
+    <script src="settings-panel.js"></script>
+  </body>
+</html>

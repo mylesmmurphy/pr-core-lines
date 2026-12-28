@@ -11,12 +11,12 @@
 // Unlike in .gitignore, [ and ] are ordinary characters, because paths like
 // "pages/[id].tsx" are common.
 
-const GLOB_TOKENS = /\*\*\/|\*+|\?|\{[^{}]*\}|[^*?{]+|\{/g;
+const GLOB_TOKENS = /(?:\*\*\/)+|\*+|\?|\{[^{}]*\}|[^*?{]+|\{/g;
 
 /** Turns the wildcards in part of a glob into regular expression source. */
 function globToSource(glob) {
   return glob.replace(GLOB_TOKENS, (token) => {
-    if (token === '**/') return '(?:.*/)?';
+    if (token.endsWith('**/')) return '(?:.*/)?';
     if (token === '*') return '[^/]*';
     if (token.startsWith('*')) return '.*';
     if (token === '?') return '[^/]';
@@ -38,10 +38,15 @@ function globToRegExp(glob) {
   return new RegExp(`^${start}${globToSource(name.replace(/^\//, ''))}${end}$`);
 }
 
+/** Splits text into globs, one per line, without the blank lines and comments. */
+function parseGlobs(text) {
+  const lines = text.split('\n').map((line) => line.trim());
+  return lines.filter((line) => line && !line.startsWith('#'));
+}
+
 /** Returns a function that says whether a path matches the globs. The last matching line wins. */
-function createMatcher(globs) {
-  const lines = globs.map((glob) => glob.trim()).filter((glob) => glob && !glob.startsWith('#'));
-  const rules = lines.map((line) => {
+function createMatcher(text) {
+  const rules = parseGlobs(text).map((line) => {
     const isException = line.startsWith('!');
     return { isException, pattern: globToRegExp(isException ? line.slice(1) : line) };
   });
