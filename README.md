@@ -1,20 +1,29 @@
 # PR Core Lines
 
-A Chrome extension that shows how much of a GitHub pull request is core code, tests, docs or generated files. It adds a pill next to GitHub's own totals with just the core lines:
+A Chrome extension that shows how much of a GitHub pull request is core code, and how much is tests, docs or generated files.
 
-`+1,670 −2,192   ( Core +1,019 −896 )`
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
+  <img src="docs/images/popover-light.png" width="560" alt="A pill next to GitHub's own line totals says Core +542 −152. Below it, a popover lists the files and lines in Core, Tests, Docs and Generated.">
+</picture>
 
-Click the pill to see the files and lines in every category. It follows your GitHub theme and works from the keyboard and with screen readers.
+It adds a pill next to GitHub's own totals with just the core lines. Click it for the full breakdown.
 
-It needs no access token. It uses your normal GitHub session and contacts only github.com. Its one Chrome permission, `storage`, is for saving your settings.
+- **No access token.** It uses your normal GitHub session, so it works on any pull request you can open.
+- **Private.** It contacts only github.com, with no tracking and no server of its own. See [Privacy](PRIVACY.md).
+- **Yours to adjust.** Change what counts as tests, docs or generated, or add your own categories.
+- **At home on GitHub.** It follows your GitHub theme, and works from the keyboard and with screen readers.
 
 ## Install
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and pick this repo's `extension` folder.
-3. Open or reload a pull request.
+It isn't in the Chrome Web Store yet. You need Chrome 129 or later.
 
-After changing the code, press the reload button on the extension's card, then reload the GitHub tab.
+1. [Download this repo](https://github.com/mylesmmurphy/pr-core-lines/archive/refs/heads/main.zip) and unzip it, or clone it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the `extension` folder.
+4. Open or reload a pull request.
+
+To update, replace the files with the new version. Then press the reload button on the extension's card and reload any open GitHub tabs.
 
 ## How files are sorted
 
@@ -23,13 +32,18 @@ Each file goes in the first category that matches:
 1. **Generated:** lockfiles, build output, snapshots and common generated names.
 2. **Tests:** test folders and test file names.
 3. **Docs:** the top-level `docs` folder, Markdown and similar files, licenses and changelogs.
-4. **Core:** everything else, unless GitHub itself treats the file as generated. That check is automatic, and covers `linguist-generated` rules in `.gitattributes` and "Code generated … DO NOT EDIT" comments.
+4. **Core:** everything else.
 
-You can change all of this in the settings, and add categories of your own.
+Before a file counts as core, the extension asks GitHub whether it is generated. That covers `linguist-generated` rules in `.gitattributes` and "Code generated … DO NOT EDIT" comments. [How it works](docs/how-it-works.md) has the details.
 
 ## Settings
 
-Click the extension's toolbar icon, or the gear in the popover. Changes save by themselves and apply to open pull requests straight away. Chrome syncs them if you have sync turned on.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+  <img src="docs/images/settings-light.png" width="270" align="right" alt="The settings panel, with a switch for GitHub's generated check and a list of categories. A category called Stories is open, showing its name and patterns.">
+</picture>
+
+Click the extension's toolbar icon, or the gear in the popover. Changes save by themselves and apply to open pull requests straight away.
 
 - **Categories:** open one to rename it, change its patterns or delete it. **Add category** puts a new one at the top, so it wins over the others.
 - **GitHub's generated check:** turn it off to sort files by path alone. The count then appears sooner, but some generated files count as core.
@@ -37,7 +51,7 @@ Click the extension's toolbar icon, or the gear in the popover. Changes save by 
 
 Core is always whatever is left over. Generated can't be deleted, because GitHub's check needs it.
 
-Patterns work like lines in a `.gitignore` file:
+Patterns work like lines in a `.gitignore` file. Lines starting with `#` are comments. Unlike in `.gitignore`, square brackets are ordinary characters, so `pages/[id].tsx` works as written.
 
 | Pattern           | Matches                                                        |
 | ----------------- | -------------------------------------------------------------- |
@@ -48,43 +62,23 @@ Patterns work like lines in a `.gitignore` file:
 | `*Test.{java,kt}` | Either ending                                                  |
 | `!tests/helpers/` | An exception to the lines above it                             |
 
-Lines starting with `#` are comments. Unlike in `.gitignore`, square brackets are ordinary characters, so `pages/[id].tsx` works as written.
-
 ## Known limits
 
-- **Undocumented requests:** it uses the same requests as GitHub's own page, which can change at any time. The pill then says "Core unavailable". Click it to see why, or to try again.
-- **Header changes:** if GitHub changes its page header, no pill appears.
+- **Changes at GitHub:** it depends on GitHub's page header and on requests that GitHub doesn't document. If those change, the pill says "Core unavailable" or doesn't appear. A weekly check looks out for this.
 - **Narrow windows:** GitHub's classic page hides its totals when the window is narrow, and the pill goes with them.
 - **Deleted files:** GitHub doesn't say whether a deleted file was generated, so it counts as core unless its path matches a pattern.
 - **Generated tests and docs:** a file that matches any other category stays there, even if GitHub treats it as generated.
-- **Very large PRs:** GitHub lists at most 3,000 files. Past that, the pill says "Core unavailable" instead of showing a partial count.
+- **Very large pull requests:** GitHub lists at most 3,000 files. Past that, the pill says "Core unavailable" instead of showing a partial count.
 - **Old "Files changed" page:** no pill. Signed-out visitors get this page.
 - **GitHub Enterprise:** only github.com is covered.
 
-## Development
+## More
 
-| Path                      | Contents                                                                |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `extension/`              | Everything Chrome loads. No build step and no third-party code          |
-| `extension/classify.js`   | The default categories and their patterns. `globs.js` does the matching |
-| `extension/settings.js`   | Saves and loads the settings                                            |
-| `extension/settings.html` | The settings panel, with `settings-panel.js` and `settings.css`         |
-| `extension/background.js` | Opens the settings panel from the popover                               |
-| `extension/github.js`     | Everything that depends on GitHub's pages and requests                  |
-| `extension/pill.js`       | The pill and popover. `pill-styles.js` has their styles                 |
-| `extension/content.js`    | Decides what to load and when                                           |
-| `test/`                   | Unit tests for sorting files and storing settings                       |
-| `test/browser/`           | Tests of the real extension in Chromium, against a stand-in for GitHub  |
-
-The tools below are only for development. You need Node 22.13 or later. The browser tests use their own copy of Chromium, about 100 MB.
-
-```bash
-npm install
-npx playwright install chromium
-npm run check
-```
-
-`npm run check` runs the same formatting, lint and test checks as every pull request. `npm run format` fixes formatting.
+- [How it works](docs/how-it-works.md)
+- [Privacy](PRIVACY.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+- [Report a bug](https://github.com/mylesmmurphy/pr-core-lines/issues/new?template=bug_report.yml)
 
 ## License
 

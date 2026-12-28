@@ -51,7 +51,7 @@ module.exports = [
   },
   {
     // Parts of these tests run inside the page.
-    files: ['test/browser/**/*.js'],
+    files: ['test/{browser,live}/**/*.js'],
     languageOptions: { globals: { ...globals.browser, ...globals.webextensions } },
   },
 ];

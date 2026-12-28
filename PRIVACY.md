@@ -1,0 +1,30 @@
+# Privacy
+
+PR Core Lines has no server, no tracking and no ads. It talks only to github.com, and nothing about your pull requests leaves your browser for anywhere else.
+
+## What it reads
+
+On a pull request page, it reads GitHub's line totals from the page header. It then makes two kinds of request to github.com, the same ones GitHub's own pages make:
+
+- **The list of changed files**, with the number of lines added and deleted in each.
+- **Whether files are generated**, for the files your patterns don't match. GitHub's answer also includes the changed code in those files. The extension ignores that part and doesn't keep it. If you turn off **Use GitHub's generated check** in the settings, this request isn't made.
+
+These requests use your normal GitHub session, so they can only reach what you can already open. The extension never sees your password and doesn't ask for a token.
+
+## What it keeps
+
+- **Pull requests:** file names and line counts stay in the tab's memory until you close or reload it. They are never saved.
+- **Settings:** your categories, their patterns and the switch are saved in Chrome. If you have Chrome sync turned on, Google syncs them between your browsers, like your other Chrome settings.
+
+**Reset all settings** in the panel deletes what is saved, including the synced copy. If you use Chrome sync, do that before removing the extension.
+
+## What it asks Chrome for
+
+- **`storage`**, to save your settings.
+- **Access to github.com**, to add the pill and make the requests above. It covers all of github.com because GitHub moves between pages without reloading them. Away from pull requests, the extension only looks at the page's address.
+
+## Check for yourself
+
+The [`extension`](extension) folder is exactly what Chrome runs: there is no build step and no third-party code. Every request it makes is in [`extension/github.js`](extension/github.js), and everything it saves goes through [`extension/settings.js`](extension/settings.js).
+
+Questions are welcome in the [issues](https://github.com/mylesmmurphy/pr-core-lines/issues).

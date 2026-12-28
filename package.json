@@ -15,7 +15,8 @@
     "lint": "eslint --max-warnings 0 .",
     "test": "npm run test:unit && npm run test:browser",
     "test:unit": "node --test \"test/*.test.js\"",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test --project=browser",
+    "test:live": "playwright test --project=live"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

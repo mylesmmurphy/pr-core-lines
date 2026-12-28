@@ -1,0 +1,48 @@
+name: Bug report
+description: The pill is missing, a count looks wrong, or something else isn't working.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public, so please leave out private repo names, file names and code.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect? If the pill says "Core unavailable", click it and copy the message. You can paste a screenshot here.
+    validations:
+      required: true
+  - type: input
+    id: pull-request
+    attributes:
+      label: Link to the pull request
+      description: Only if it's public. If it's private, does the same thing happen on a public one?
+      placeholder: https://github.com/owner/repo/pull/123
+  - type: textarea
+    id: files
+    attributes:
+      label: Files in the wrong category
+      description: If a count looks wrong, which paths are in the wrong place, and where should they be?
+      placeholder: 'src/schema.gen.ts is in Core, but should be in Generated'
+  - type: input
+    id: chrome-version
+    attributes:
+      label: Chrome version
+      description: From chrome://version
+    validations:
+      required: true
+  - type: input
+    id: extension-version
+    attributes:
+      label: Extension version
+      description: From the extension's card in chrome://extensions
+    validations:
+      required: true
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: Have you tried this?
+      options:
+        - label: Reloading the pull request page
+        - label: Using "Reset all settings" in the extension's settings, if you've changed them
