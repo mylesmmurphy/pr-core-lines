@@ -1,11 +1,11 @@
 name: Live GitHub check
 
 # The extension depends on requests that GitHub doesn't document. This runs it on the real
-# site every week. If it fails, GitHub emails whoever last changed the schedule below.
+# site every day. If it fails, GitHub emails whoever last changed the schedule below.
 
 on:
   schedule:
-    - cron: '23 7 * * 1' # Mondays at 07:23 UTC
+    - cron: '23 7 * * *' # 07:23 UTC
   workflow_dispatch:
   pull_request:
     paths:

@@ -55,7 +55,13 @@ test('imports what was exported', () => {
   assert.notEqual(imported.categories[0].id, 'mine');
   imported.categories[0].id = 'mine';
   assert.deepEqual(imported, settings);
-  assert.deepEqual(fromJson(toJson(fromStored({}))), fromStored({}));
+  assert.deepEqual(fromJson(toJson(fromStored({}))).categories, fromStored({}).categories);
+});
+
+test('leaves out what only concerns your own windows', () => {
+  const settings = { useGitHubCheck: true, showWhenNarrow: true, categories: [generated] };
+  assert.doesNotMatch(toJson(settings), /showWhenNarrow/);
+  assert.equal('showWhenNarrow' in fromJson(toJson(settings)), false);
 });
 
 test('fills in what a hand-written file leaves out', () => {
@@ -78,7 +84,7 @@ test('fills in what a hand-written file leaves out', () => {
 });
 
 test('imports the example in the docs', () => {
-  const page = readFileSync(path.join(__dirname, '..', 'docs', 'how-it-works.md'), 'utf8');
+  const page = readFileSync(path.join(__dirname, '..', 'docs', 'settings.md'), 'utf8');
   const [, example] = page.match(/```json\n([^]*?)```/);
 
   const names = fromJson(example).categories.map((category) => category.name);

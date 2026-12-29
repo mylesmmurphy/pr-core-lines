@@ -11,6 +11,12 @@ const PILL_STYLES = `
     white-space: nowrap;
   }
 
+  /* Above the page's tabs, in a window too narrow for GitHub's own totals. */
+  :host(.own-line) {
+    display: flex;
+    margin: 0 0 8px;
+  }
+
   button {
     color: var(--fgColor-default, CanvasText);
     font: inherit;
@@ -43,7 +49,7 @@ const PILL_STYLES = `
   }
 
   .pill:hover,
-  .pill[aria-expanded='true'] {
+  .pill:has(+ :popover-open) {
     background: var(--control-transparent-bgColor-hover, ButtonFace);
   }
 
@@ -77,7 +83,10 @@ const PILL_STYLES = `
     position-anchor: --pill;
     position-area: block-end span-inline-start;
     box-sizing: border-box;
-    width: 288px;
+    /* Grows for long numbers. */
+    width: max-content;
+    min-width: 288px;
+    max-width: min(400px, 100vw - 16px);
     margin: 6px 0;
     padding: 12px 16px;
     /* Only seen in high contrast modes. The shadow draws the edge otherwise. */
@@ -92,7 +101,7 @@ const PILL_STYLES = `
 
   .breakdown:focus { outline: none; }
 
-  header {
+  .header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -114,9 +123,18 @@ const PILL_STYLES = `
     background: var(--control-transparent-bgColor-hover, ButtonFace);
   }
 
-  /* The tooltip. Unlike the browser's own, it also shows on keyboard focus. */
+  /* The tooltips. Unlike the browser's own, they also show on keyboard focus. */
   .settings:is(:hover, :focus-visible)::after {
     content: attr(aria-label);
+  }
+
+  /* The popover says the same, in the same place. */
+  .partial:is(:hover, :focus-visible):not(:has(+ :popover-open))::after {
+    content: attr(data-tooltip);
+  }
+
+  .settings::after,
+  .partial::after {
     position: absolute;
     z-index: 1;
     top: calc(100% + 4px);
@@ -125,6 +143,7 @@ const PILL_STYLES = `
     border-radius: 6px;
     background: var(--tooltip-bgColor, CanvasText);
     color: var(--tooltip-fgColor, Canvas);
+    font-weight: 400;
     pointer-events: none;
   }
 
@@ -135,6 +154,24 @@ const PILL_STYLES = `
     stroke: currentColor;
   }
 
+  .warning { color: var(--fgColor-attention, CanvasText); }
+
+  .pill .warning {
+    width: 14px;
+    height: 14px;
+  }
+
+  .note {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .note .warning {
+    flex: none;
+    margin-top: 1px;
+  }
+
   h2 {
     margin: 0;
     font-size: 14px;
@@ -142,8 +179,11 @@ const PILL_STYLES = `
     line-height: 20px;
   }
 
-  /* An error, which people may want to select and copy. */
+  /* A warning or an error, which people may want to select and copy. */
   p {
+    /* As wide as the popover, without making it any wider. */
+    width: 0;
+    min-width: 100%;
     margin: 0 0 12px;
     cursor: auto;
   }
@@ -185,11 +225,15 @@ const PILL_STYLES = `
     line-height: 0;
   }
 
-  td { white-space: nowrap; }
+  /* As narrow as the numbers allow, which leaves the rest for the names. */
+  td {
+    width: 1px;
+    white-space: nowrap;
+  }
 
-  /* Takes the width that is left, and cuts off a name that doesn't fit. */
+  /* Cuts off a long name, but leaves room for the dot and "Generated" in any font. */
   tbody th {
-    width: 100%;
+    min-width: calc(16px + 9ch);
     max-width: 0;
     padding-left: 0;
     overflow: hidden;

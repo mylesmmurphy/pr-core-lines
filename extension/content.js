@@ -5,6 +5,7 @@ const CHECK_EVERY_MS = 100;
 
 // Set before the first update, and again whenever a setting changes.
 let useGitHubCheck;
+let showWhenNarrow;
 let categories;
 let classify;
 
@@ -12,28 +13,39 @@ let classify;
 // push say, make a new key, which loads the counts again.
 const results = new Map();
 
-// What GitHub said for each of those keys, so that changing a setting doesn't ask again:
-// { files, isGenerated }, where isGenerated maps the paths asked about to GitHub's verdict.
+// What GitHub said for each of those keys, so that changing a setting doesn't ask again. Each
+// is a promise, since a setting can change before GitHub has answered:
+// { files, unlisted, isGenerated }. The first two are from fetchFiles, and isGenerated maps the
+// paths asked about to GitHub's verdict.
 const answers = new Map();
 
 // The pill in each header, and the result it last drew.
 const pills = new Map();
 
-async function loadTotals(key, pullRequestUrl, expected) {
+async function loadResult(key, pullRequestUrl, expected) {
   if (!answers.has(key)) {
-    const files = await fetchFiles(pullRequestUrl, expected);
-    answers.set(key, { files, isGenerated: new Map() });
+    const answer = fetchFiles(pullRequestUrl, expected).then((list) => ({
+      ...list,
+      isGenerated: new Map(),
+    }));
+    answers.set(key, answer);
+    // So that "Try again" asks again.
+    answer.catch(() => answers.delete(key));
   }
-  const { files, isGenerated } = answers.get(key);
-  if (!useGitHubCheck) return addUpLines(files, categories, classify, new Set());
+  const { files, unlisted, isGenerated } = await answers.get(key);
+  const addUp = (generatedPaths) => ({
+    state: 'ready',
+    categories: addUpLines(files, categories, classify, generatedPaths),
+    unlisted,
+  });
+  if (!useGitHubCheck) return addUp(new Set());
 
   const unsorted = files.map((file) => file.path).filter((path) => classify(path) === CORE.id);
   const unasked = unsorted.filter((path) => !isGenerated.has(path));
   const generated = await fetchGeneratedPaths(pullRequestUrl, unasked);
   for (const path of unasked) isGenerated.set(path, generated.has(path));
 
-  const generatedPaths = new Set(unsorted.filter((path) => isGenerated.get(path)));
-  return addUpLines(files, categories, classify, generatedPaths);
+  return addUp(new Set(unsorted.filter((path) => isGenerated.get(path))));
 }
 
 /** Starts loading the counts, and redraws when they arrive or fail. */
@@ -47,14 +59,22 @@ function load(key, pullRequestUrl, expected) {
     results.set(key, result);
     update();
   };
-  loadTotals(key, pullRequestUrl, expected).then(
-    (totals) => finish({ state: 'ready', categories: totals }),
-    (error) => finish({ state: 'failed', message: error.message }),
+  loadResult(key, pullRequestUrl, expected).then(finish, (error) =>
+    finish({ state: 'failed', message: error.message }),
   );
 }
 
 function openSettings() {
   chrome.runtime.sendMessage('open-settings');
+}
+
+/** Puts the pill beside GitHub's totals, or on a line of its own if GitHub hides those. */
+function place(host, element) {
+  const line = showWhenNarrow ? findVisibleParent(element) : null;
+  host.classList.toggle('own-line', line !== null);
+  if (host.parentElement === (line ?? element)) return;
+  if (line) line.prepend(host);
+  else element.append(host);
 }
 
 /** Brings the page up to date. Runs often, so it does nothing when nothing has changed. */
@@ -76,7 +96,7 @@ function update() {
       pill.drawn = results.get(key);
       pill.draw(pill.drawn, reload);
     }
-    if (pill.host.parentElement !== element) element.append(pill.host);
+    place(pill.host, element);
   }
 
   // Remove pills whose header is gone, or that are left over from another page.
@@ -89,7 +109,7 @@ function update() {
 
 /** Sorts the files again with new settings. */
 function applySettings(settings) {
-  useGitHubCheck = settings.useGitHubCheck;
+  ({ useGitHubCheck, showWhenNarrow } = settings);
   categories = orderForDisplay(settings.categories);
   classify = createClassifier(settings.categories);
   results.clear();

@@ -43,21 +43,37 @@
     </header>
 
     <main>
-      <label class="box switch">
-        <span>
-          <strong id="switchLabel">Use GitHub's generated check</strong>
-          <span id="switchNote" class="note">Includes <code>linguist-generated</code> files</span>
-        </span>
-        <span class="state" aria-hidden="true"></span>
-        <input
-          id="useGitHubCheck"
-          type="checkbox"
-          role="switch"
-          aria-labelledby="switchLabel"
-          aria-describedby="switchNote"
-          checked
-        />
-      </label>
+      <div class="box">
+        <label class="switch">
+          <span>
+            <strong id="checkLabel">Use GitHub's generated check</strong>
+            <span id="checkNote" class="note">Includes <code>linguist-generated</code> files</span>
+          </span>
+          <span class="state" aria-hidden="true"></span>
+          <input
+            id="useGitHubCheck"
+            type="checkbox"
+            role="switch"
+            aria-labelledby="checkLabel"
+            aria-describedby="checkNote"
+            checked
+          />
+        </label>
+        <label class="switch">
+          <span>
+            <strong id="narrowLabel">Show in narrow windows</strong>
+            <span id="narrowNote" class="note">Even when GitHub hides its own totals</span>
+          </span>
+          <span class="state" aria-hidden="true"></span>
+          <input
+            id="showWhenNarrow"
+            type="checkbox"
+            role="switch"
+            aria-labelledby="narrowLabel"
+            aria-describedby="narrowNote"
+          />
+        </label>
+      </div>
 
       <div class="heading">
         <h2>Categories</h2>

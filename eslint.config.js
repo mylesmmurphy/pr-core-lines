@@ -15,6 +15,7 @@ const SHARED_NAMES = [
   'fetchGeneratedPaths',
   'findHeaderTotals',
   'findPullRequestUrl',
+  'findVisibleParent',
   'fromJson',
   'fromStored',
   'isDefaultCategory',

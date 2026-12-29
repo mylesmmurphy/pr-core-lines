@@ -24,27 +24,49 @@ function totalsHtml(className, { added, deleted }) {
     </div>`;
 }
 
-// GitHub has two page headers: the classic one, and the one in its Overview preview.
+// GitHub has three page headers: the classic one, the one in its Overview preview, and the one
+// on the old "Files changed" page. The first and last hide their totals in a narrow window.
 const HEADERS = {
   classic: (totals) => `
-    <nav style="display: flex; justify-content: space-between">
-      <a href="#">Conversation</a>
-      <div>${totalsHtml('d-flex flex-items-center gap-1', totals)}</div>
-    </nav>`,
+    <div data-component="PageHeader">
+      <div>
+        <div class="wide-only" style="float: right">
+          ${totalsHtml('d-flex flex-items-center gap-1', totals)}
+        </div>
+        <nav><a href="#">Conversation</a></nav>
+      </div>
+    </div>`,
   overview: (totals) => `
-    <div style="display: flex; gap: 8px">
-      <span class="sr-only">Base branch:</span><a href="#">main</a>
-      ${totalsHtml('diffStat', totals)}
-    </div>
-    <nav><a href="#">Overview</a></nav>`,
+    <div data-component="PageHeader">
+      <div style="display: flex; gap: 8px">
+        <span class="sr-only">Base branch:</span><a href="#">main</a>
+        ${totalsHtml('diffStat', totals)}
+      </div>
+      <nav><a href="#">Overview</a></nav>
+    </div>`,
+  'old files': ({ added, deleted }) => `
+    <div class="tabnav">
+      <div class="tabnav-extra wide-only" style="float: right">
+        <span class="diffstat" id="diffstat">
+          <span> +${added.toLocaleString('en-US')} </span>
+          <span> −${deleted.toLocaleString('en-US')} </span>
+          <span><span class="diffstat-block-added"></span></span>
+        </span>
+      </div>
+      <nav><a href="#">Conversation</a></nav>
+    </div>`,
 };
 
 function pageHtml(header) {
   return `<!doctype html>
+    <meta charset="utf-8">
     <title>Fake GitHub</title>
-    <style>.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; }</style>
+    <style>
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+      @media (max-width: 767px) { .wide-only { display: none; } }
+    </style>
     <h1>A pull request</h1>
-    <div data-component="PageHeader">${header}</div>
+    <div id="header">${header}</div>
     <p style="height: 600px">The conversation</p>`;
 }
 
@@ -87,7 +109,7 @@ class FakeGitHub {
   redrawHeader() {
     const header = HEADERS[this.layout](this.getTotals());
     return this.page.evaluate((html) => {
-      document.querySelector('[data-component="PageHeader"]').innerHTML = html;
+      document.getElementById('header').innerHTML = html;
     }, header);
   }
 
@@ -99,6 +121,8 @@ class FakeGitHub {
       return route.fulfill({ contentType: 'text/html', body: pageHtml(header) });
     }
 
+    const isList = url.href === `${PULL_REQUEST}/page_data/file_tree`;
+    if (isList) this.requests.list += 1;
     if (url.pathname.includes(this.#held.name)) await this.#held.until;
     if (this.isOffline) return route.abort();
     if (this.status !== 200) return route.fulfill({ status: this.status });
@@ -106,10 +130,7 @@ class FakeGitHub {
       return route.fulfill({ status: 406 });
     }
 
-    if (url.href === `${PULL_REQUEST}/page_data/file_tree`) {
-      this.requests.list += 1;
-      return route.fulfill({ json: this.fileList ?? { diffs: this.files } });
-    }
+    if (isList) return route.fulfill({ json: this.fileList ?? { diffs: this.files } });
     return this.#answerGenerated(route, url);
   }
 

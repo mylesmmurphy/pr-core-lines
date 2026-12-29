@@ -23,7 +23,8 @@ GOOD TO KNOW
 
 • After installing, reload any GitHub tabs you already have open.
 • It works on github.com, but not on GitHub Enterprise servers.
-• It shows no count on pull requests with more than 3,000 files, because GitHub doesn't list them all.
+• On pull requests with more than 3,000 files, it counts the first 3,000 and marks the count as partial, because GitHub doesn't list the rest.
+• GitHub hides its totals in narrow windows. A setting keeps the pill visible there.
 
 WHAT IT READS
 
@@ -56,7 +57,7 @@ Shows how many of a GitHub pull request's changed lines are core code, tests, do
 **Why it needs `storage`**
 
 ```text
-Saves the user's settings: their categories, the file patterns in each, and whether to use GitHub's check for generated files.
+Saves the user's settings: their categories, the file patterns in each, whether to use GitHub's check for generated files, and whether to show the count in narrow windows.
 ```
 
 **Why it needs access to github.com**

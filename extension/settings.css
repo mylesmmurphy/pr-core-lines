@@ -339,7 +339,7 @@ button.primary:focus-visible {
   color: var(--syntax-keyword);
 }
 
-/* The switch */
+/* The switches */
 
 .switch {
   display: flex;
@@ -347,6 +347,10 @@ button.primary:focus-visible {
   gap: 8px;
   padding: 8px 12px;
   cursor: pointer;
+}
+
+.switch + .switch {
+  border-top: 1px solid var(--borderColor-default);
 }
 
 .state {

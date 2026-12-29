@@ -16,7 +16,7 @@ It uses all of this only to count and show lines. None of it is sold, or passed 
 ## What it keeps
 
 - **Pull requests:** file names and line counts stay in the tab's memory until you close or reload it. They are never saved.
-- **Settings:** your categories, their patterns and the switch are saved in Chrome. If you have Chrome sync turned on, Google syncs them between your browsers, like your other Chrome settings.
+- **Settings:** your categories, their patterns and the switches are saved in Chrome. If you have Chrome sync turned on, Google syncs them between your browsers, like your other Chrome settings.
 
 Exporting only copies or downloads your settings on your own computer. Where you share them is up to you.
 

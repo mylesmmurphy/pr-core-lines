@@ -5,7 +5,8 @@ const SAVE_DELAY_MS = 400;
 const getById = (id) => document.getElementById(id);
 const statusLine = getById('status');
 const undoButton = getById('undo');
-const githubSwitch = getById('useGitHubCheck');
+// Each is named after its setting.
+const switches = [getById('useGitHubCheck'), getById('showWhenNarrow')];
 const list = getById('categories');
 const template = document.querySelector('template');
 const tabs = [getById('exportTab'), getById('importTab')];
@@ -135,7 +136,7 @@ function createRow(category) {
 /** Shows the settings, keeping the same category open. */
 function draw() {
   const openId = list.querySelector('[open]')?.dataset.id;
-  githubSwitch.checked = settings.useGitHubCheck;
+  for (const input of switches) input.checked = settings[input.id];
   list.replaceChildren(...settings.categories.map(createRow));
   for (const row of list.children) row.open = row.dataset.id === openId;
   updateButtons();
@@ -243,19 +244,22 @@ function confirmImport() {
     return;
   }
   getById('shareDialog').close();
-  replaceSettings(imported);
+  // What isn't shared stays as it is.
+  replaceSettings({ ...settings, ...imported });
 }
 
 async function start() {
   settings = await loadSettings();
   draw();
 
-  githubSwitch.addEventListener('change', () => {
-    settings.useGitHubCheck = githubSwitch.checked;
-    previousSettings = null;
-    updateButtons();
-    save();
-  });
+  for (const input of switches) {
+    input.addEventListener('change', () => {
+      settings[input.id] = input.checked;
+      previousSettings = null;
+      updateButtons();
+      save();
+    });
+  }
   getById('add').addEventListener('click', addCategory);
   undoButton.addEventListener('click', undo);
   getById('resetAll').addEventListener('click', () => replaceSettings(fromStored({})));

@@ -1,6 +1,7 @@
 // The saved settings, shared by the settings panel and the pull request page:
 //
 //   useGitHubCheck   whether to ask GitHub which of the core files are generated
+//   showWhenNarrow   whether to show the pill in windows where GitHub hides its own totals
 //   categories       in the order they are tried (see DEFAULT_CATEGORIES)
 //
 // Chrome syncs them between the user's own browsers. Only what differs from the defaults is
@@ -32,9 +33,10 @@ function isDefaultCategory({ id, name, patterns }) {
 }
 
 /** Turns settings into the items to store. No items means that everything is the default. */
-function toStored({ useGitHubCheck, categories }) {
+function toStored({ useGitHubCheck, showWhenNarrow, categories }) {
   const stored = {};
   if (!useGitHubCheck) stored.useGitHubCheck = false;
+  if (showWhenNarrow) stored.showWhenNarrow = true;
 
   const order = categories.map((category) => category.id);
   if (order.join() !== DEFAULT_ORDER.join()) stored.order = order;
@@ -52,6 +54,7 @@ function fromStored(stored) {
   const order = stored.order ?? DEFAULT_ORDER;
   return {
     useGitHubCheck: stored.useGitHubCheck ?? true,
+    showWhenNarrow: stored.showWhenNarrow ?? false,
     categories: order
       .map((id) => stored[getStorageKey(id)] ?? defaults[id])
       // A category from another browser can be listed before the rest of it has synced.
