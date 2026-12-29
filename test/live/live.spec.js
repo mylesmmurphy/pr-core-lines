@@ -15,6 +15,9 @@ test.beforeEach(({ extension }) =>
   ),
 );
 
+// See stopMotion in fake-github.js.
+test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
+
 const getPill = (page) => page.getByRole('button', { name: /^Core lines: (?!loading)/ });
 
 test('counts the lines of a real pull request', async ({ page }) => {
@@ -31,6 +34,8 @@ test('counts the lines of a real pull request', async ({ page }) => {
     'Docs1 file+19−13',
     'Generated1 file+46−357',
   ]);
+  await breakdown.getByRole('button', { name: 'Generated' }).click();
+  await expect(breakdown.getByRole('listitem')).toHaveText('package-lock.json+46−357');
 });
 
 test('shows the pill on the old Files changed page', async ({ page }) => {
@@ -38,6 +43,14 @@ test('shows the pill on the old Files changed page', async ({ page }) => {
   await page.goto(`${PULL_REQUEST}/files`);
   await expect(page.locator('#diffstat')).toBeVisible();
   await expect(getPill(page)).toHaveText('Core+542−152');
+
+  // A file's link has to match the id that GitHub gives its place on the page.
+  await getPill(page).click();
+  await page.getByRole('button', { name: 'Generated' }).click();
+  const link = page.getByRole('link', { name: 'package-lock.json' }).and(page.locator('.path'));
+  const [address, id] = (await link.getAttribute('href')).split('#');
+  expect(new URL(address, page.url()).href).toBe(`${PULL_REQUEST}/files`);
+  await expect(page.locator(`[id="${id}"]`)).toContainText('package-lock.json');
 });
 
 test('can show the pill in a narrow window', async ({ page, extension }) => {

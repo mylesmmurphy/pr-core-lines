@@ -12,7 +12,7 @@ On a pull request page, it reads GitHub's line totals from the page header. It t
 
 These requests use your normal GitHub session, so they can only reach what you can already open. The extension never sees your password and doesn't ask for a token.
 
-It uses all of this only to count and show lines. None of it is sold, or passed on to the developer or anyone else. This follows the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use), including the Limited Use requirements.
+It uses all of this only to count lines and show which files they are in. None of it is sold, or passed on to the developer or anyone else. This follows the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use), including the Limited Use requirements.
 
 ## What it keeps
 

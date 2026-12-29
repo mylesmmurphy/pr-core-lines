@@ -2,6 +2,10 @@
 
 Changes that people using the extension will notice, newest first.
 
+## 1.2.0
+
+- Click a category in the popover to see which files are in it, with the biggest changes first. Each file links to its place in "Files changed".
+
 ## 1.1.1
 
 - Pull requests with file names such as `日本語` or `café` are counted if you're signed in, instead of always saying "Core unavailable".

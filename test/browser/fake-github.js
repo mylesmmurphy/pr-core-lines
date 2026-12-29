@@ -1,6 +1,7 @@
 // Loads the real extension in Chromium, against a stand-in for github.com. Nothing here
 // touches the network. The pages keep only the parts of GitHub's markup that matter.
 
+const { createHash } = require('node:crypto');
 const path = require('node:path');
 const { test: base, chromium, expect } = require('@playwright/test');
 
@@ -15,6 +16,11 @@ const FILES = [
   { path: 'README.md', linesAdded: 6 },
   { path: 'go.sum', linesAdded: 9, linesDeleted: 1 },
 ];
+
+/** The id of a file's place in the "Files changed" view. GitHub makes it from the path. */
+function getFileId(filePath) {
+  return `diff-${createHash('sha256').update(filePath).digest('hex')}`;
+}
 
 function totalsHtml(className, { added, deleted }) {
   return `
@@ -57,7 +63,7 @@ const HEADERS = {
     </div>`,
 };
 
-function pageHtml(header) {
+function pageHtml(header, files) {
   return `<!doctype html>
     <meta charset="utf-8">
     <title>Fake GitHub</title>
@@ -67,7 +73,15 @@ function pageHtml(header) {
     </style>
     <h1>A pull request</h1>
     <div id="header">${header}</div>
-    <p style="height: 600px">The conversation</p>`;
+    <p style="height: 500px">The conversation</p>
+    ${files.map((file) => `<p id="${getFileId(file.path)}" style="height: 600px">A file</p>`).join('')}
+    <script>
+      // GitHub's script for faster links undoes a jump within the page.
+      document.addEventListener('click', (event) => {
+        const link = event.composedPath()[0].closest('a');
+        if (link && link.dataset.turbo !== 'false') event.preventDefault();
+      });
+    </script>`;
 }
 
 /** What the stand-in GitHub serves. Tests change these before or after opening a page. */
@@ -104,6 +118,14 @@ class FakeGitHub {
     return release;
   }
 
+  /**
+   * Turns off animations. Needed on a page that is taller than the window: if Playwright has to
+   * wait for something to stop moving, it scrolls the page, and can then click beside it.
+   */
+  stopMotion() {
+    return this.page.emulateMedia({ reducedMotion: 'reduce' });
+  }
+
   open(url = PULL_REQUEST) {
     return this.page.goto(url);
   }
@@ -121,7 +143,8 @@ class FakeGitHub {
     const url = new URL(request.url());
     if (request.resourceType() === 'document') {
       const header = HEADERS[this.layout](this.getTotals());
-      return route.fulfill({ contentType: 'text/html', body: pageHtml(header) });
+      const files = /\/(files|changes)$/.test(url.pathname) ? this.files : [];
+      return route.fulfill({ contentType: 'text/html', body: pageHtml(header, files) });
     }
 
     const isList = url.href === `${PULL_REQUEST}/page_data/file_tree`;
@@ -136,11 +159,15 @@ class FakeGitHub {
       return route.fulfill({ status: 406 });
     }
 
-    if (isList) return route.fulfill({ json: this.fileList ?? { diffs: this.files } });
+    const files = this.files.map((file) => ({
+      pathDigest: getFileId(file.path).replace('diff-', ''),
+      ...file,
+    }));
+    if (isList) return route.fulfill({ json: this.fileList ?? { diffs: files } });
     if (isFilesPage) {
       // Without a session, this leads to the old page, which has no data to give.
       if (!this.isSignedIn) return route.fulfill({ status: 406 });
-      const pullRequestsChangesRoute = { diffSummaries: this.files };
+      const pullRequestsChangesRoute = { diffSummaries: files };
       return route.fulfill({ json: { payload: { pullRequestsChangesRoute } } });
     }
     return this.#answerGenerated(route, url);
@@ -215,4 +242,4 @@ const test = base.extend({
   },
 });
 
-module.exports = { test, expect, FILES, PULL_REQUEST };
+module.exports = { test, expect, getFileId, FILES, PULL_REQUEST };

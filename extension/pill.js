@@ -65,13 +65,17 @@ function createWarningIcon() {
   );
 }
 
+function createChevronIcon() {
+  return createIcon('chevron', ['path', { d: 'M5 6.5l3 3 3-3', 'stroke-width': 1.5 }]);
+}
+
 function createPlaceholder() {
   return createElement('span', { class: 'placeholder' });
 }
 
 /** How many files were counted. */
 function countFiles(categories) {
-  return categories.reduce((sum, category) => sum + category.files, 0);
+  return categories.reduce((sum, category) => sum + category.files.length, 0);
 }
 
 /**
@@ -150,20 +154,81 @@ function createBar(categories) {
   return bar;
 }
 
-function createRow(category) {
-  const { name, files, added, deleted } = category;
-  return createColoredElement(
+/** Makes the two elements that say how many lines were added and deleted. */
+function createCounts(tag, { added, deleted }) {
+  return [
+    createElement(tag, { class: added > 0 ? 'added' : 'muted' }, `+${formatNumber(added)}`),
+    createElement(tag, { class: deleted > 0 ? 'deleted' : 'muted' }, `−${formatNumber(deleted)}`),
+  ];
+}
+
+/** Lists files with the most lines first. */
+function createFileList(category) {
+  const countLines = (file) => file.added + file.deleted;
+  const sorted = category.files.toSorted((a, b) => countLines(b) - countLines(a));
+  const items = sorted.map((file) => {
+    const nameStart = file.path.lastIndexOf('/') + 1;
+    const folder = createElement('span', { class: 'muted' }, file.path.slice(0, nameStart));
+    // The styles cut off the start of a long path, which only works in right-to-left text.
+    // This keeps the path itself from left to right.
+    const path = createElement('bdi', { dir: 'ltr' }, folder, file.path.slice(nameStart));
+    // GitHub's script for faster links would undo a jump within the page, so this turns it off.
+    const link = createElement('a', { class: 'path', 'data-turbo': 'false' }, path);
+    if (file.digest) link.href = getFileUrl(file);
+    return createElement('li', { title: file.path }, link, ...createCounts('span', file));
+  });
+  return createElement('ul', { 'aria-label': `${category.name} files` }, ...items);
+}
+
+function setOpen(row, isOpen) {
+  row.querySelector('button').ariaExpanded = isOpen;
+  row.nextElementSibling.hidden = !isOpen;
+}
+
+/** Returns a category's row, and a hidden one below it for its files. Clicking shows them. */
+function createRows(category) {
+  const { id, name, files } = category;
+  const nameText = createElement('span', {}, name);
+  const button = createElement(
+    'button',
+    { class: 'name', type: 'button', 'aria-expanded': 'false', 'aria-controls': `files-${id}` },
+    nameText,
+    createChevronIcon(),
+  );
+  const isEmpty = files.length === 0;
+  const row = createColoredElement(
     'tr',
     category,
-    createElement('th', { scope: 'row' }, name),
+    createElement(
+      'th',
+      { scope: 'row' },
+      isEmpty ? createElement('span', { class: 'name' }, nameText) : button,
+    ),
     createElement(
       'td',
       { class: 'muted' },
-      `${formatNumber(files)} ${files === 1 ? 'file' : 'files'}`,
+      `${formatNumber(files.length)} ${files.length === 1 ? 'file' : 'files'}`,
     ),
-    createElement('td', { class: added > 0 ? 'added' : 'muted' }, `+${formatNumber(added)}`),
-    createElement('td', { class: deleted > 0 ? 'deleted' : 'muted' }, `−${formatNumber(deleted)}`),
+    ...createCounts('td', category),
   );
+  if (isEmpty) return [row];
+
+  const box = createElement('div');
+  const filesRow = createElement(
+    'tr',
+    { id: `files-${id}`, class: 'files', hidden: '' },
+    createElement('td', { colspan: '4' }, box),
+  );
+  button.addEventListener('click', () => {
+    const wasOpen = button.ariaExpanded === 'true';
+    // Only one is open at a time, so that the others stay in view.
+    const open = row.parentElement.querySelector('[aria-expanded="true"]');
+    if (open) setOpen(open.closest('tr'), false);
+    if (wasOpen) return;
+    if (!box.hasChildNodes()) box.append(createFileList(category));
+    setOpen(row, true);
+  });
+  return [row, filesRow];
 }
 
 function createTable(categories) {
@@ -180,7 +245,7 @@ function createTable(categories) {
     'table',
     {},
     createElement('thead', {}, createElement('tr', {}, ...headings)),
-    createElement('tbody', {}, ...categories.map(createRow)),
+    createElement('tbody', {}, ...categories.flatMap(createRows)),
   );
 }
 
@@ -223,7 +288,7 @@ function createBreakdown(result, retry) {
   const count = `${formatNumber(files)} ${files === 1 ? 'file' : 'files'}`;
   // Leaves out empty categories, except core, which the pill is about.
   const [core, ...others] = result.categories;
-  const listed = [core, ...others.filter((category) => category.files > 0)];
+  const listed = [core, ...others.filter((category) => category.files.length > 0)];
   const notes = getWarnings(result).map(({ note }) =>
     createElement('p', { class: 'note' }, createWarningIcon(), createElement('span', {}, note)),
   );
@@ -241,8 +306,8 @@ function createBreakdown(result, retry) {
 /**
  * Makes a pill to add to the page as `host`. Call `draw` with a result whenever it changes:
  * { state: 'loading', categories }, { state: 'ready', categories, unlisted, checkError } or
- * { state: 'failed', message }. Core comes first in `categories`, and they have counts once
- * ready (see addUpLines). `unlisted` has the lines that couldn't be counted (see fetchFiles),
+ * { state: 'failed', message }. Core comes first in `categories`, and they have files and counts
+ * once ready (see addUpLines). `unlisted` has the lines that couldn't be counted (see fetchFiles),
  * and `checkError` says why GitHub's generated check failed. Both are null if all went well.
  */
 function createPill(onOpenSettings) {
@@ -283,6 +348,12 @@ function createPill(onOpenSettings) {
   settings.addEventListener('click', () => {
     popover.hidePopover();
     onOpenSettings();
+  });
+
+  // Gets out of the way of the file, unless that opens in another tab or window.
+  popover.addEventListener('click', (event) => {
+    const opensElsewhere = event.metaKey || event.ctrlKey || event.shiftKey;
+    if (event.target.closest('a[href]') && !opensElsewhere) popover.hidePopover();
   });
 
   function draw(result, onRetry) {

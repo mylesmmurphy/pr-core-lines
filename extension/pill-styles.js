@@ -76,7 +76,7 @@ const PILL_STYLES = `
     box-sizing: border-box;
     /* Grows for long numbers. */
     width: max-content;
-    min-width: 288px;
+    min-width: 320px;
     max-width: min(400px, 100vw - 16px);
     margin: 6px 0;
     padding: 12px 16px;
@@ -222,9 +222,9 @@ const PILL_STYLES = `
     white-space: nowrap;
   }
 
-  /* Cuts off a long name, but leaves room for the dot and "Generated" in any font. */
+  /* Cuts off a long name, but leaves room for the dot, "Generated" in any font and the arrow. */
   tbody th {
-    min-width: calc(16px + 9ch);
+    min-width: calc(32px + 9ch);
     max-width: 0;
     padding-left: 0;
     overflow: hidden;
@@ -244,6 +244,116 @@ const PILL_STYLES = `
   }
 
   tbody tr:first-child th { font-weight: 600; }
+
+  /* The whole row is part of the button. */
+  tbody tr {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .name {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: calc(100% - 16px);
+    padding: 0;
+    border: 0;
+    background: none;
+    font-weight: inherit;
+    vertical-align: top;
+  }
+
+  .name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  button.name::before,
+  button.name::after {
+    content: '';
+    position: absolute;
+    inset: 0 -8px;
+    border-radius: 6px;
+  }
+
+  button.name::before { z-index: -1; }
+
+  /* Above the numbers, also while those fade in. */
+  button.name::after { z-index: 1; }
+
+  button.name:hover::before,
+  button.name[aria-expanded='true']::before {
+    background: var(--control-transparent-bgColor-hover, ButtonFace);
+  }
+
+  button.name:focus-visible { outline: none; }
+
+  button.name:focus-visible::after {
+    outline: 2px solid var(--focus-outlineColor, Highlight);
+    outline-offset: -2px;
+  }
+
+  .chevron {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: var(--fgColor-muted, CanvasText);
+    opacity: 0;
+  }
+
+  .name:is(:hover, :focus-visible) .chevron { opacity: 1; }
+
+  [aria-expanded='true'] .chevron { rotate: 180deg; }
+
+  .files td {
+    padding: 0;
+    text-align: left;
+  }
+
+  .files[hidden] { display: none; }
+
+  .files div { overflow: clip; }
+
+  ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 8px;
+    /* The last file in view is cut off, which shows that there are more. */
+    max-height: min(190px, 40vh);
+    box-sizing: border-box;
+    margin: 0 0 6px;
+    padding: 4px 0 0 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    font-size: 12px;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    text-align: right;
+  }
+
+  /* Cuts off the start of a long path, since the end says the most. */
+  .path {
+    overflow: hidden;
+    direction: rtl;
+    color: inherit;
+    text-align: left;
+    text-decoration: none;
+    text-overflow: ellipsis;
+  }
+
+  .path:hover { text-decoration: underline; }
+
+  .path:focus-visible {
+    border-radius: 3px;
+    outline: 2px solid var(--focus-outlineColor, Highlight);
+    outline-offset: -2px;
+  }
 
   .retry {
     padding: 4px 8px;
@@ -274,6 +384,25 @@ const PILL_STYLES = `
     }
 
     button { transition: background-color 80ms; }
+
+    .chevron {
+      transition: 150ms ease-out;
+      transition-property: opacity, rotate;
+    }
+
+    .files { transition: display 150ms allow-discrete; }
+
+    .files div {
+      height: auto;
+      interpolate-size: allow-keywords;
+      transition: height 150ms ease-out;
+    }
+
+    .files[hidden] div { height: 0; }
+
+    @starting-style {
+      .files:not([hidden]) div { height: 0; }
+    }
 
     /* The counts, once they arrive, and the tooltips. */
     .pill > :not(.placeholder),

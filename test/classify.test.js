@@ -128,12 +128,17 @@ test('adds up lines, and GitHub’s verdict only moves core files', () => {
 
   const totals = addUpLines(files, orderForDisplay(DEFAULT_CATEGORIES), classify, generated);
   assert.deepEqual(
-    totals.map(({ id, files: count, added, deleted }) => [id, count, added, deleted]),
+    totals.map((total) => [
+      total.id,
+      total.files.map((file) => file.path),
+      total.added,
+      total.deleted,
+    ]),
     [
-      ['core', 1, 10, 1],
-      ['tests', 1, 30, 3],
-      ['docs', 1, 5, 0],
-      ['generated', 2, 204, 24],
+      ['core', ['src/main.go'], 10, 1],
+      ['tests', ['src/main_test.go'], 30, 3],
+      ['docs', ['docs/api.md'], 5, 0],
+      ['generated', ['src/marked_by_comment.go', 'go.sum'], 204, 24],
     ],
   );
 });
