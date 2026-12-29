@@ -100,6 +100,20 @@ test('opens the breakdown, with every category in it', async ({ github }) => {
   `);
 });
 
+test('leaves out empty categories, except Core', async ({ github }) => {
+  // An image has no lines, but does count as a file.
+  github.files = [{ path: 'docs/diagram.png' }, { path: 'go.sum', linesAdded: 9 }];
+  await github.open();
+  await expect(github.pill).toHaveText('Core+0−0');
+  await github.pill.click();
+  await expect(github.breakdown.getByRole('row')).toHaveText([
+    'CategoryFilesAddedDeleted',
+    'Core0 files+0−0',
+    'Docs1 file+0−0',
+    'Generated1 file+9−0',
+  ]);
+});
+
 test('works from the keyboard', async ({ page, github }) => {
   await github.open();
   await expect(github.pill).toHaveText('Core+1,700−35');
@@ -203,7 +217,11 @@ test.describe('when GitHub doesn’t list every file', () => {
     await github.pill.click();
     await expect(github.breakdown.getByRole('heading')).toHaveText('First 3,000 files');
     await expect(github.breakdown).toContainText("their +1,500 −20 aren't counted");
-    await expect(github.breakdown.getByRole('row')).toHaveCount(5);
+    await expect(github.breakdown.getByRole('row')).toHaveText([
+      'CategoryFilesAddedDeleted',
+      'Core2,990 files+2,990−0',
+      'Docs10 files+10−0',
+    ]);
   });
 
   test('leaves room for the names beside long numbers', async ({ github }) => {
@@ -267,7 +285,6 @@ test.describe('when GitHub can’t list the files', () => {
     await expect(github.breakdown.getByRole('row')).toHaveText([
       'CategoryFilesAddedDeleted',
       'Core2 files+17−2',
-      'Tests0 files+0−0',
       'Docs1 file+3−0',
       'Generated1 file+100−9',
     ]);

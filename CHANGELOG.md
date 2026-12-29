@@ -6,6 +6,7 @@ Changes that people using the extension will notice, newest first.
 
 - Pull requests with file names such as `日本語` or `café` are counted if you're signed in, instead of always saying "Core unavailable".
 - If only GitHub's generated check fails, you still get a count, marked with a warning.
+- The popover leaves out categories without any files. Core always shows.
 - A settings tab left open no longer undoes changes you made somewhere else.
 
 ## 1.1.0
