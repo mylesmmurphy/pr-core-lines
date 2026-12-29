@@ -1,6 +1,7 @@
 const { test, expect } = require('./fake-github.js');
 
 const getSwitch = (page) => page.getByRole('switch', { name: /GitHub's generated check/ });
+const getNarrowSwitch = (page) => page.getByRole('switch', { name: 'Show in narrow windows' });
 const getRows = (page) => page.locator('details');
 const getButton = (page, name) => page.getByRole('button', { name, exact: true });
 const getName = (page) => page.getByRole('textbox', { name: 'Category name' });
@@ -24,6 +25,7 @@ test.describe('the settings panel', () => {
     await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests', 'Docs']);
     await expect(getRows(page).last()).toContainText('4 patterns');
     await expect(getSwitch(page)).toBeChecked();
+    await expect(getNarrowSwitch(page)).not.toBeChecked();
     await expect(getButton(page, 'Reset all settings')).toBeHidden();
   });
 
@@ -34,11 +36,13 @@ test.describe('the settings panel', () => {
     await getName(page).fill('Checks');
     await expect(page.getByRole('status')).toHaveText('Saved');
     await getSwitch(page).click();
+    await getNarrowSwitch(page).click();
     await page.reload();
 
     await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Checks', 'Docs']);
     await expect(getRows(page).nth(1)).toContainText('1 pattern');
     await expect(getSwitch(page)).not.toBeChecked();
+    await expect(getNarrowSwitch(page)).toBeChecked();
   });
 
   test('adds a category at the top, ready to name', async ({ settingsPage: page, extension }) => {
@@ -120,7 +124,10 @@ test.describe('the settings panel', () => {
 
   test('says in words whether the switch is on', async ({ settingsPage: page }) => {
     const getState = () =>
-      page.locator('.state').evaluate((state) => getComputedStyle(state, '::before').content);
+      page
+        .locator('.state')
+        .first()
+        .evaluate((state) => getComputedStyle(state, '::before').content);
     await expect(getSwitch(page)).toHaveAccessibleName("Use GitHub's generated check");
     await expect(getSwitch(page)).toHaveAccessibleDescription('Includes linguist-generated files');
     expect(await getState()).toBe('"On"');
@@ -573,6 +580,16 @@ test.describe('sharing settings', () => {
     await getButton(page, 'Undo').click();
     await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests', 'Docs']);
     await expect.poll(extension.getStored).toEqual({});
+  });
+
+  test('an import keeps what isn’t shared', async ({ settingsPage: page, extension }) => {
+    await getNarrowSwitch(page).click();
+    await openImport(page);
+    await getImported(page).fill(JSON_TO_IMPORT);
+    await getButton(page, 'Import settings').click();
+    await expect(getSwitch(page)).not.toBeChecked();
+    await expect(getNarrowSwitch(page)).toBeChecked();
+    await expect.poll(async () => (await extension.getStored()).showWhenNarrow).toBe(true);
   });
 
   test('explains a mistake, and changes nothing', async ({ settingsPage: page, extension }) => {

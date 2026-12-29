@@ -12,17 +12,26 @@ const mine = { id: 'mine', name: 'Stories', color: 'purple', patterns: '*.storie
 test('stores nothing for the defaults', () => {
   const defaults = fromStored({});
 
-  assert.deepEqual(defaults, { useGitHubCheck: true, categories: DEFAULT_CATEGORIES });
+  assert.deepEqual(defaults, {
+    useGitHubCheck: true,
+    showWhenNarrow: false,
+    categories: DEFAULT_CATEGORIES,
+  });
   assert.deepEqual(toStored(defaults), {});
 });
 
 test('stores only what differs from the defaults', () => {
   const renamed = { ...docs, name: 'Writing' };
-  const settings = { useGitHubCheck: false, categories: [mine, generated, tests, renamed] };
+  const settings = {
+    useGitHubCheck: false,
+    showWhenNarrow: true,
+    categories: [mine, generated, tests, renamed],
+  };
 
   const stored = toStored(settings);
   assert.deepEqual(stored, {
     useGitHubCheck: false,
+    showWhenNarrow: true,
     order: ['mine', 'generated', 'tests', 'docs'],
     'category:mine': mine,
     'category:docs': renamed,
@@ -31,7 +40,7 @@ test('stores only what differs from the defaults', () => {
 });
 
 test('remembers that a category was deleted', () => {
-  const settings = { useGitHubCheck: true, categories: [generated, tests] };
+  const settings = { useGitHubCheck: true, showWhenNarrow: false, categories: [generated, tests] };
 
   assert.deepEqual(fromStored(toStored(settings)), settings);
 });

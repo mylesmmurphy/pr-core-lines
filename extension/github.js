@@ -14,20 +14,41 @@ function findPullRequestUrl() {
   return match && location.origin + match[0];
 }
 
-/**
- * Finds GitHub's own line totals in the page header, using their screen-reader label:
- * "Lines changed: 12 additions & 3 deletions".
- */
-function findHeaderTotals() {
-  const headerTotals = [];
-  for (const label of document.querySelectorAll('[data-component="PageHeader"] .sr-only')) {
-    const match = label.textContent.match(/([\d,]+) additions? & ([\d,]+) deletions?/i);
-    if (!match) continue;
+/** Reads two numbers such as "1,234" from the text, in the order the pattern has them. */
+function readTotals(element, text, pattern) {
+  const match = text.match(pattern);
+  if (!match) return [];
+  const [added, deleted] = match.slice(1).map((number) => Number(number.replaceAll(',', '')));
+  return [{ element, added, deleted }];
+}
 
-    const [added, deleted] = match.slice(1).map((number) => Number(number.replaceAll(',', '')));
-    headerTotals.push({ element: label.parentElement, added, deleted });
-  }
-  return headerTotals;
+/** Finds GitHub's own line totals in the page header. */
+function findHeaderTotals() {
+  // Their screen-reader label says "Lines changed: 12 additions & 3 deletions".
+  const labels = document.querySelectorAll('[data-component="PageHeader"] .sr-only');
+  const totals = [...labels].flatMap((label) =>
+    readTotals(
+      label.parentElement,
+      label.textContent,
+      /([\d,]+) additions? & ([\d,]+) deletions?/i,
+    ),
+  );
+
+  // The old "Files changed" page has no label, just "+12 −3".
+  const old = document.getElementById('diffstat');
+  if (old) totals.push(...readTotals(old, old.textContent, /\+([\d,]+)\s*[−-]([\d,]+)/));
+  return totals;
+}
+
+/**
+ * GitHub hides its totals in a narrow window. Returns the closest element around them that
+ * still shows, or null if the totals show themselves.
+ */
+function findVisibleParent(element) {
+  if (element.checkVisibility()) return null;
+  let parent = element.parentElement;
+  while (parent && !parent.checkVisibility()) parent = parent.parentElement;
+  return parent;
 }
 
 /** Explains a refused request in words that suggest what to do next. */
@@ -57,6 +78,9 @@ async function fetchJson(url) {
 /**
  * Gets every changed file with its line counts, using the request behind GitHub's file tree.
  * Fails if they don't add up to the totals on the page, so a wrong number is never shown.
+ *
+ * Returns { files, unlisted }. GitHub only lists the first 3,000 files, so `unlisted` has the
+ * lines in the rest, as { added, deleted }. It is null if the list is complete.
  */
 async function fetchFiles(pullRequestUrl, expected) {
   const { diffs } = await fetchJson(`${pullRequestUrl}/page_data/file_tree`);
@@ -71,14 +95,16 @@ async function fetchFiles(pullRequestUrl, expected) {
     deleted: file.linesDeleted ?? 0,
   }));
 
-  const added = files.reduce((sum, file) => sum + file.added, 0);
-  const deleted = files.reduce((sum, file) => sum + file.deleted, 0);
-  if (added === expected.added && deleted === expected.deleted) return files;
+  const unlisted = {
+    added: expected.added - files.reduce((sum, file) => sum + file.added, 0),
+    deleted: expected.deleted - files.reduce((sum, file) => sum + file.deleted, 0),
+  };
+  if (unlisted.added === 0 && unlisted.deleted === 0) return { files, unlisted: null };
 
+  const isCutOff = files.length >= MOST_FILES_LISTED;
+  if (isCutOff && unlisted.added >= 0 && unlisted.deleted >= 0) return { files, unlisted };
   throw new Error(
-    files.length >= MOST_FILES_LISTED
-      ? 'GitHub only lists the first 3,000 files, and this pull request has more.'
-      : "GitHub's file list doesn't match the totals on this page. Try reloading the page.",
+    "GitHub's file list doesn't match the totals on this page. Try reloading the page.",
   );
 }
 

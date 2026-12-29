@@ -4,10 +4,10 @@ The extension is a few plain scripts that Chrome runs on github.com. There is no
 
 ## From page to pill
 
-1. **Find the totals.** Ten times a second, `content.js` looks for GitHub's line totals in the page header. GitHub changes pages and redraws the header without reloading, so looking once isn't enough. It finds the totals by their screen-reader label, "Lines changed: 12 additions & 3 deletions".
+1. **Find the totals.** Ten times a second, `content.js` looks for GitHub's line totals in the page header. GitHub changes pages and redraws the header without reloading, so looking once isn't enough. It finds the totals by their screen-reader label, "Lines changed: 12 additions & 3 deletions". The old "Files changed" page has no such label, so there it looks for the element with the numbers.
 2. **Show the pill.** It appears next to the totals straight away, in its loading state.
 3. **Get the files.** One request lists every changed file and its line counts.
-4. **Check the sum.** If the files don't add up to GitHub's totals, the pill says "Core unavailable". No count is better than a wrong one.
+4. **Check the sum.** If the files don't add up to GitHub's totals, the pill says "Core unavailable". No count is better than a wrong one. The exception is a list that GitHub cut off at 3,000 files, which gives a partial count that says so.
 5. **Sort by path.** Each file goes in the first category with a matching pattern.
 6. **Ask about the rest.** Files that match nothing are checked with GitHub, and the ones it treats as generated move to Generated. Whatever is left is core.
 
@@ -26,36 +26,14 @@ GitHub's own pages use these, but GitHub doesn't document them, so they can chan
 
 The documented GitHub API isn't used because it needs an access token for private repos.
 
-Everything that depends on GitHub is in [`extension/github.js`](../extension/github.js). A [weekly check](../.github/workflows/live-github.yml) runs the extension on a real pull request to notice changes.
+Everything that depends on GitHub is in [`extension/github.js`](../extension/github.js). A [daily check](../.github/workflows/live-github.yml) runs the extension on a real pull request to notice changes.
 
 ## The pill and popover
 
 The pill lives in a [shadow root](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_shadow_DOM), so GitHub's styles and its own don't affect each other. Its colors come from GitHub's own CSS variables, which is how it follows every GitHub theme. The browser handles opening, closing and placing the popover, which is why it needs Chrome 129.
 
+GitHub hides its totals in a narrow window. If **Show in narrow windows** is on, the pill then moves out of the hidden element to a line of its own above the tabs, and back again once the totals show.
+
 ## Settings
 
-Settings are saved with `chrome.storage.sync`. Only what differs from the defaults is stored, so better default patterns in a new version still reach everyone who hasn't changed them. Each category is stored on its own, because Chrome limits each item to about 8 KB.
-
-## Sharing settings
-
-The share icon in the settings panel exports the settings as JSON and imports them again. The JSON leaves out whatever matches the defaults:
-
-```json
-{
-  "version": 1,
-  "useGitHubCheck": true,
-  "categories": [
-    { "name": "Stories", "color": "purple", "patterns": ["*.stories.tsx", "/.storybook/"] },
-    { "builtIn": "generated" },
-    { "builtIn": "tests", "name": "Checks" },
-    { "builtIn": "docs" }
-  ]
-}
-```
-
-- **Order matters.** Each file goes in the first category that matches.
-- **Built-in categories** are `generated`, `tests` and `docs`. Add a `name` or `patterns` to change one, or leave out `tests` or `docs` to delete it. If `generated` is missing, it goes last.
-- **Your own categories** need a `name` and `patterns`. The `color` is optional: purple, teal, pink, yellow, coral or lime.
-- **`useGitHubCheck`** is on if you leave it out.
-
-Importing replaces all settings. The JSON is checked first, so if something is wrong, the panel says what and nothing changes. The code is in [`extension/share.js`](../extension/share.js).
+Settings are saved with `chrome.storage.sync`. Only what differs from the defaults is stored, so better default patterns in a new version still reach everyone who hasn't changed them. Each category is stored on its own, because Chrome limits each item to about 8 KB. [Settings](settings.md#sharing) describes the JSON for sharing them.

@@ -6,15 +6,20 @@ const { test, expect } = require('../browser/fake-github.js');
 // One of this repo's own pull requests. It is merged, so its files can't change.
 const PULL_REQUEST = 'https://github.com/mylesmmurphy/pr-core-lines/pull/3';
 
-test('counts the lines of a real pull request', async ({ page, extension }) => {
-  // With no patterns, Generated only gets what GitHub's own check finds: package-lock.json.
-  await extension.worker.evaluate(() =>
+// With no patterns, Generated only gets what GitHub's own check finds: package-lock.json.
+test.beforeEach(({ extension }) =>
+  extension.worker.evaluate(() =>
     chrome.storage.sync.set({
       'category:generated': { id: 'generated', name: 'Generated', color: 'gray', patterns: '' },
     }),
-  );
+  ),
+);
+
+const getPill = (page) => page.getByRole('button', { name: /^Core lines: (?!loading)/ });
+
+test('counts the lines of a real pull request', async ({ page }) => {
   await page.goto(PULL_REQUEST);
-  await page.getByRole('button', { name: /^Core lines: (?!loading)/ }).click();
+  await getPill(page).click();
 
   // If the count failed, this shows the reason that the popover gives.
   const breakdown = page.getByRole('dialog', { name: 'Changed lines by category' });
@@ -26,4 +31,20 @@ test('counts the lines of a real pull request', async ({ page, extension }) => {
     'Docs1 file+19−13',
     'Generated1 file+46−357',
   ]);
+});
+
+test('shows the pill on the old Files changed page', async ({ page }) => {
+  // Visitors who aren't signed in still get the old page.
+  await page.goto(`${PULL_REQUEST}/files`);
+  await expect(page.locator('#diffstat')).toBeVisible();
+  await expect(getPill(page)).toHaveText('Core+542−152');
+});
+
+test('can show the pill in a narrow window', async ({ page, extension }) => {
+  await extension.worker.evaluate(() => chrome.storage.sync.set({ showWhenNarrow: true }));
+  await page.setViewportSize({ width: 500, height: 800 });
+  for (const url of [PULL_REQUEST, `${PULL_REQUEST}/files`]) {
+    await page.goto(url);
+    await expect(getPill(page)).toBeInViewport({ ratio: 1 });
+  }
 });

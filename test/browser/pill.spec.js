@@ -1,6 +1,6 @@
 const { test, expect, FILES, PULL_REQUEST } = require('./fake-github.js');
 
-for (const layout of ['classic', 'overview']) {
+for (const layout of ['classic', 'overview', 'old files']) {
   test(`shows core lines beside GitHub’s totals in the ${layout} layout`, async ({ github }) => {
     github.layout = layout;
     github.generated = ['src/client.go'];
@@ -29,6 +29,7 @@ test('keeps an open popover open, and the same size, while the count arrives', a
   await github.pill.click();
   await expect(github.breakdown).toContainText('Counting lines…');
   const loadingBox = await github.breakdown.boundingBox();
+  expect(loadingBox.width).toBe(288);
 
   release();
   await expect(github.breakdown).toContainText('5 files changed');
@@ -105,6 +106,18 @@ test('works from the keyboard', async ({ page, github }) => {
   await expect(github.pill).toBeFocused();
 });
 
+test('stays highlighted while the popover is open', async ({ page, github }) => {
+  await github.open();
+  const getBackground = () =>
+    github.pill.evaluate((pill) => getComputedStyle(pill).backgroundColor);
+  const normal = await getBackground();
+  await github.pill.click();
+  await page.mouse.move(0, 400);
+  expect(await getBackground()).not.toBe(normal);
+  await page.keyboard.press('Escape');
+  expect(await getBackground()).toBe(normal);
+});
+
 test('closes when you click elsewhere', async ({ page, github }) => {
   await github.open();
   await github.pill.click();
@@ -114,16 +127,114 @@ test('closes when you click elsewhere', async ({ page, github }) => {
   await expect(github.breakdown).toBeHidden();
 });
 
-for (const layout of ['classic', 'overview']) {
-  test(`the popover fits in a narrow window in the ${layout} layout`, async ({ page, github }) => {
-    await page.setViewportSize({ width: 340, height: 500 });
-    github.layout = layout;
+test.describe('in a narrow window', () => {
+  const showWhenNarrow = (extension) =>
+    extension.worker.evaluate(() => chrome.storage.sync.set({ showWhenNarrow: true }));
+
+  test.beforeEach(({ page }) => page.setViewportSize({ width: 340, height: 500 }));
+
+  for (const layout of ['classic', 'old files']) {
+    test(`is hidden with GitHub’s totals in the ${layout} layout`, async ({ page, github }) => {
+      github.layout = layout;
+      await github.open();
+      // Its role can't find it, since that skips what is hidden.
+      await expect(page.locator('.pr-core-lines .pill .added')).toHaveText('+1,700');
+      await expect(github.pill).toBeHidden();
+    });
+
+    test(`can show anyway in the ${layout} layout`, async ({ page, github, extension }) => {
+      github.layout = layout;
+      await github.open();
+      await expect(github.pill).toBeHidden();
+      await showWhenNarrow(extension);
+      await expect(github.pill).toHaveText('Core+1,700−35');
+
+      // On a line of its own, above the tabs.
+      const pill = await github.pill.boundingBox();
+      const tabs = await page.getByRole('link', { name: 'Conversation' }).boundingBox();
+      expect(pill.y + pill.height).toBeLessThan(tabs.y);
+      await expect(page.locator('.pr-core-lines')).toHaveCount(1);
+
+      // Back beside GitHub's totals once those show again.
+      await page.setViewportSize({ width: 1000, height: 500 });
+      await expect(page.locator('.wide-only .pr-core-lines')).toBeVisible();
+      await expect(page.locator('.pr-core-lines')).toHaveCount(1);
+      expect(github.requests.list).toBe(1);
+    });
+  }
+
+  for (const layout of ['classic', 'overview', 'old files']) {
+    test(`the popover fits in the ${layout} layout`, async ({ github, extension }) => {
+      await showWhenNarrow(extension);
+      github.layout = layout;
+      await github.open();
+      await github.pill.click();
+      await expect(github.breakdown).toBeInViewport({ ratio: 1 });
+    });
+  }
+});
+
+test.describe('when GitHub doesn’t list every file', () => {
+  test.beforeEach(({ github }) => {
+    github.files = Array.from({ length: 3000 }, (_, i) => ({
+      path: `${i}${i < 10 ? '.md' : '.go'}`,
+      linesAdded: 1,
+    }));
+    github.totals = { added: 4500, deleted: 20 };
+  });
+
+  test('shows a partial count, and says so', async ({ github }) => {
+    await github.open();
+    await expect(github.pill).toHaveText('Core+2,990−0');
+    await expect(github.pill).toHaveAccessibleName(
+      'Core lines: 2,990 added, 0 deleted, in the first 3,000 files only',
+    );
+    await expect(github.pill.locator('.warning')).toBeVisible();
+
+    await github.pill.click();
+    await expect(github.breakdown.getByRole('heading')).toHaveText('First 3,000 files');
+    await expect(github.breakdown).toContainText("their +1,500 −20 aren't counted");
+    await expect(github.breakdown.getByRole('row')).toHaveCount(5);
+  });
+
+  test('leaves room for the names beside long numbers', async ({ github }) => {
+    github.files = github.files.map((file) => ({ ...file, linesAdded: 100, linesDeleted: 100 }));
+    github.totals = { added: 900_000, deleted: 900_000 };
     await github.open();
     await github.pill.click();
-
-    await expect(github.breakdown).toBeInViewport({ ratio: 1 });
+    await expect(github.breakdown).toContainText('+299,000');
+    const cutOff = await github.breakdown
+      .getByRole('rowheader')
+      .evaluateAll((names) => names.filter((name) => name.scrollWidth > name.clientWidth).length);
+    expect(cutOff).toBe(0);
   });
-}
+
+  test('has a tooltip, until the popover opens', async ({ page, github }) => {
+    await github.open();
+    await expect(github.pill).toHaveText('Core+2,990−0');
+    const getTooltip = () =>
+      github.pill.evaluate((pill) => getComputedStyle(pill, '::after').content);
+    expect(await getTooltip()).toBe('none');
+    await github.pill.hover();
+    expect(await getTooltip()).toBe('"Partial count: the first 3,000 files only"');
+    await page.mouse.move(0, 300);
+    await page.keyboard.press('Tab');
+    await expect(github.pill).toBeFocused();
+    expect(await getTooltip()).toContain('Partial count');
+    await page.keyboard.press('Enter');
+    expect(await getTooltip()).toBe('none');
+  });
+});
+
+test('has no warning on a complete count', async ({ github }) => {
+  await github.open();
+  await expect(github.pill).toHaveText('Core+1,700−35');
+  await github.pill.hover();
+  await expect(github.pill.locator('.warning')).toHaveCount(0);
+  expect(await github.pill.evaluate((pill) => getComputedStyle(pill, '::after').content)).toBe(
+    'none',
+  );
+});
 
 test.describe('when the count can’t be loaded', () => {
   const PROBLEMS = {
@@ -134,12 +245,16 @@ test.describe('when the count can’t be loaded', () => {
     'GitHub changes its format': [{ fileList: { files: [] } }, /needs an update/],
     'only the additions differ': [{ totals: { added: 9, deleted: 40 } }, /doesn't match/],
     'only the deletions differ': [{ totals: { added: 1755, deleted: 9 } }, /doesn't match/],
-    'the PR has too many files': [
+    'a short list has fewer lines than the totals': [
+      { totals: { added: 5000, deleted: 400 } },
+      /doesn't match/,
+    ],
+    'a long list has more lines than the totals': [
       {
         files: Array.from({ length: 3000 }, (_, i) => ({ path: `${i}.go`, linesAdded: 1 })),
-        totals: { added: 3500, deleted: 0 },
+        totals: { added: 2500, deleted: 0 },
       },
-      /only lists the first 3,000 files/,
+      /doesn't match/,
     ],
   };
 

@@ -23,13 +23,61 @@ function createColoredElement(tag, category, ...children) {
   return element;
 }
 
+/** Makes an icon from SVG shapes, each a tag and its attributes. */
+function createIcon(className, ...shapes) {
+  const createShape = (tag, attributes) => {
+    const shape = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value);
+    return shape;
+  };
+  const icon = createShape('svg', {
+    class: className,
+    viewBox: '0 0 16 16',
+    'aria-hidden': 'true',
+  });
+  icon.append(...shapes.map(([tag, attributes]) => createShape(tag, attributes)));
+  return icon;
+}
+
+/** Draws a gear: a ring, with a dashed circle around it for the teeth. */
+function createGearIcon() {
+  const teeth = {
+    cx: 8,
+    cy: 8,
+    r: 6,
+    'stroke-width': 2,
+    pathLength: 16,
+    'stroke-dasharray': '1 1',
+  };
+  return createIcon(
+    'gear',
+    ['circle', { cx: 8, cy: 8, r: 4, 'stroke-width': 2 }],
+    ['circle', teeth],
+  );
+}
+
+/** Draws a triangle with an exclamation mark. */
+function createWarningIcon() {
+  return createIcon(
+    'warning',
+    ['path', { d: 'M8 2L14.5 13.5h-13z', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }],
+    ['path', { d: 'M8 6v3.5M8 11v1.2', 'stroke-width': 1.5 }],
+  );
+}
+
 function createPlaceholder() {
   return createElement('span', { class: 'placeholder' });
+}
+
+/** How many files were counted. */
+function countFiles(categories) {
+  return categories.reduce((sum, category) => sum + category.files, 0);
 }
 
 /** Fills the pill itself: "Core +1,272 −321", or its loading or failed state. */
 function drawPill(button, result) {
   button.classList.toggle('failed', result.state === 'failed');
+  button.classList.toggle('partial', Boolean(result.unlisted));
 
   if (result.state === 'loading') {
     button.setAttribute('aria-label', 'Core lines: loading');
@@ -45,12 +93,19 @@ function drawPill(button, result) {
   const [core] = result.categories;
   const added = formatNumber(core.added);
   const deleted = formatNumber(core.deleted);
-  button.setAttribute('aria-label', `Core lines: ${added} added, ${deleted} deleted`);
+  const label = `Core lines: ${added} added, ${deleted} deleted`;
+  button.setAttribute('aria-label', label);
   button.replaceChildren(
     'Core',
     createElement('span', { class: 'added' }, `+${added}`),
     createElement('span', { class: 'deleted' }, `−${deleted}`),
   );
+  if (!result.unlisted) return;
+
+  const files = formatNumber(countFiles(result.categories));
+  button.setAttribute('aria-label', `${label}, in the first ${files} files only`);
+  button.dataset.tooltip = `Partial count: the first ${files} files only`;
+  button.append(createWarningIcon());
 }
 
 /** A thin bar showing each category's share of the lines. The table says the same in words. */
@@ -117,28 +172,6 @@ function createLoadingBreakdown(categories) {
   ];
 }
 
-/** Draws a gear: a ring, with a dashed circle around it for the teeth. */
-function createGearIcon() {
-  const createShape = (tag, attributes) => {
-    const shape = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value);
-    return shape;
-  };
-  const icon = createShape('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' });
-  icon.append(
-    createShape('circle', { cx: 8, cy: 8, r: 4, 'stroke-width': 2 }),
-    createShape('circle', {
-      cx: 8,
-      cy: 8,
-      r: 6,
-      'stroke-width': 2,
-      pathLength: 16,
-      'stroke-dasharray': '1 1',
-    }),
-  );
-  return icon;
-}
-
 /** Returns the popover's content: what is in each category, or why it couldn't be counted. */
 function createBreakdown(result, retry) {
   if (result.state === 'loading') {
@@ -154,17 +187,26 @@ function createBreakdown(result, retry) {
     };
   }
 
-  const files = result.categories.reduce((sum, category) => sum + category.files, 0);
+  const files = countFiles(result.categories);
+  const content = [createBar(result.categories), createTable(result.categories)];
+  if (!result.unlisted) {
+    return { title: `${formatNumber(files)} ${files === 1 ? 'file' : 'files'} changed`, content };
+  }
+
+  const added = `+${formatNumber(result.unlisted.added)}`;
+  const deleted = `−${formatNumber(result.unlisted.deleted)}`;
+  const note = `GitHub doesn't list the other files, so their ${added} ${deleted} aren't counted.`;
   return {
-    title: `${formatNumber(files)} ${files === 1 ? 'file' : 'files'} changed`,
-    content: [createBar(result.categories), createTable(result.categories)],
+    title: `First ${formatNumber(files)} files`,
+    content: [createElement('p', { class: 'note' }, createWarningIcon(), note), ...content],
   };
 }
 
 /**
  * Makes a pill to add to the page as `host`. Call `draw` with a result whenever it changes:
- * { state: 'loading', categories }, { state: 'ready', categories } or { state: 'failed', message }.
- * Core comes first in `categories`, and they have counts once ready (see addUpLines).
+ * { state: 'loading', categories }, { state: 'ready', categories, unlisted } or
+ * { state: 'failed', message }. Core comes first in `categories`, and they have counts once
+ * ready (see addUpLines). `unlisted` has the lines that couldn't be counted (see fetchFiles).
  */
 function createPill(onOpenSettings) {
   const host = createElement('span', { class: 'pr-core-lines' });
@@ -195,7 +237,8 @@ function createPill(onOpenSettings) {
       'aria-label': 'Changed lines by category',
       tabindex: '-1',
     },
-    createElement('header', {}, title, settings),
+    // Not a <header>, which screen readers would take for the page's own.
+    createElement('div', { class: 'header' }, title, settings),
     content,
   );
   root.append(pill, popover);

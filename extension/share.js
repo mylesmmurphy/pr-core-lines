@@ -10,6 +10,8 @@
 //       { "builtIn": "tests", "name": "Checks" }
 //     ]
 //   }
+//
+// It also leaves out showWhenNarrow, which is about your own windows and changes no counts.
 
 const FORMAT_VERSION = 1;
 

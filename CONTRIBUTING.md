@@ -48,9 +48,9 @@ To try your changes, load the `extension` folder as the [README](README.md#insta
 
 **A file is in the wrong category for everyone.** Change the patterns in `extension/classify.js` and add the path to the examples in `test/classify.test.js`. Default patterns should be safe in any repo, so prefer well-known names over broad guesses.
 
-**The weekly check failed.** Run `npm run test:live` to see what changed. The fix most likely belongs in `extension/github.js`. Update `test/browser/fake-github.js` to match, so the other tests keep testing what GitHub really does.
+**The daily check failed.** Run `npm run test:live` to see what changed. The fix most likely belongs in `extension/github.js`. Update `test/browser/fake-github.js` to match, so the other tests keep testing what GitHub really does.
 
-GitHub pauses scheduled workflows after 60 days without activity in a repo. You can turn the weekly check back on, or run it by hand, from the [Actions tab](https://github.com/mylesmmurphy/pr-core-lines/actions/workflows/live-github.yml).
+GitHub pauses scheduled workflows after 60 days without activity in a repo. You can turn the daily check back on, or run it by hand, from the [Actions tab](https://github.com/mylesmmurphy/pr-core-lines/actions/workflows/live-github.yml).
 
 ## Pull requests
 
