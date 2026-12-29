@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
-  <!-- For 48 and 128 pixels. Every straight edge is on a whole pixel, so it stays sharp. -->
-  <rect x="1" y="1" width="94" height="94" rx="21" fill="#fff" stroke="#afb8c1" stroke-width="2" />
-  <path d="M34 62l28-28" stroke="#818b98" stroke-width="3" stroke-linecap="round" />
-  <g stroke-width="6">
-    <path d="M31 14v34M14 31h34" stroke="#1a7f37" />
-    <path d="M48 65h34" stroke="#d1242f" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- Render at 32, 48 or 96 pixels. Add 16 pixels of padding on each side for the store. -->
+  <path d="M0 3A3 3 0 0 1 3 0H6.5A3 3 0 0 1 9.5 3V6.5A3 3 0 0 1 6.5 9.5H3A3 3 0 0 1 0 6.5Z" fill="#00a675" />
+  <path d="M6.5 9.5A3 3 0 0 1 9.5 6.5H13A3 3 0 0 1 16 9.5V13A3 3 0 0 1 13 16H9.5A3 3 0 0 1 6.5 13Z" fill="#f04d5d" />
+  <path d="M6.5 9.5A3 3 0 0 1 9.5 6.5A3 3 0 0 1 6.5 9.5Z" fill="#872b58" />
+  <path d="M2 4.75H7.5M4.75 2V7.5M8.5 11.25H14" stroke="#fff" stroke-width="1.5" />
 </svg>

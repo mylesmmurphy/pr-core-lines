@@ -1,9 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <!-- Every straight edge is on a whole pixel, so it stays sharp. -->
-  <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="#fff" stroke="#afb8c1" />
-  <path d="M6 10l4-4" stroke="#818b98" stroke-width="0.8" />
-  <g>
-    <path d="M4.5 2v5M2 4.5h5" stroke="#1a7f37" />
-    <path d="M9 11.5h5" stroke="#d1242f" />
-  </g>
+  <!-- At 16 pixels the squares overlap by two pixels and the signs are one pixel thick. -->
+  <path d="M0 2A2 2 0 0 1 2 0H7A2 2 0 0 1 9 2V7A2 2 0 0 1 7 9H2A2 2 0 0 1 0 7Z" fill="#009c70" />
+  <path d="M7 9A2 2 0 0 1 9 7H14A2 2 0 0 1 16 9V14A2 2 0 0 1 14 16H9A2 2 0 0 1 7 14Z" fill="#f04d5d" />
+  <path d="M7 9A2 2 0 0 1 9 7A2 2 0 0 1 7 9Z" fill="#872b58" />
+  <path d="M2 4.5H7M4.5 2V7M9 11.5H14" stroke="#fff" />
 </svg>

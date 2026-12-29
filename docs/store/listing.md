@@ -84,4 +84,6 @@ Free, public, in all regions.
 
 ## Images
 
-The screenshots are 1280×800 and the promo tile is 440×280, as the store requires. The icons in `extension/icons` are drawn from [`icon-16.svg`](icon-16.svg), [`icon-32.svg`](icon-32.svg) and [`icon.svg`](icon.svg) (48 and 128 pixels). The 128-pixel one has 16 pixels of empty space on each side, which is also a store rule.
+The screenshots are 1280×800 and the promo tile is 440×280, as the store requires.
+
+Use [`icon-16.svg`](icon-16.svg) for the 16-pixel toolbar icon and [`icon.svg`](icon.svg) for the 32- and 48-pixel icons. For the 128-pixel store icon, center the 96-pixel drawing on a transparent canvas with 16 pixels of padding on each side. Save all four PNGs in `extension/icons`.
