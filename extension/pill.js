@@ -184,7 +184,7 @@ function createTable(categories) {
   );
 }
 
-/** The bar and table while loading. The same size, so nothing jumps when the counts arrive. */
+/** The bar and table while loading. With files in every category, they are the same size as after. */
 function createLoadingBreakdown(categories) {
   const rows = categories.map((category) =>
     createColoredElement(
@@ -221,6 +221,9 @@ function createBreakdown(result, retry) {
 
   const files = countFiles(result.categories);
   const count = `${formatNumber(files)} ${files === 1 ? 'file' : 'files'}`;
+  // Leaves out empty categories, except core, which the pill is about.
+  const [core, ...others] = result.categories;
+  const listed = [core, ...others.filter((category) => category.files > 0)];
   const notes = getWarnings(result).map(({ note }) =>
     createElement('p', { class: 'note' }, createWarningIcon(), createElement('span', {}, note)),
   );
@@ -228,8 +231,8 @@ function createBreakdown(result, retry) {
     title: result.unlisted ? `First ${count}` : `${count} changed`,
     content: [
       ...notes,
-      createBar(result.categories),
-      createTable(result.categories),
+      createBar(listed),
+      createTable(listed),
       ...(result.checkError ? [createRetryButton(retry)] : []),
     ],
   };
