@@ -121,6 +121,8 @@ class FakeGitHub {
       return route.fulfill({ contentType: 'text/html', body: pageHtml(header) });
     }
 
+    const isList = url.href === `${PULL_REQUEST}/page_data/file_tree`;
+    if (isList) this.requests.list += 1;
     if (url.pathname.includes(this.#held.name)) await this.#held.until;
     if (this.isOffline) return route.abort();
     if (this.status !== 200) return route.fulfill({ status: this.status });
@@ -128,10 +130,7 @@ class FakeGitHub {
       return route.fulfill({ status: 406 });
     }
 
-    if (url.href === `${PULL_REQUEST}/page_data/file_tree`) {
-      this.requests.list += 1;
-      return route.fulfill({ json: this.fileList ?? { diffs: this.files } });
-    }
+    if (isList) return route.fulfill({ json: this.fileList ?? { diffs: this.files } });
     return this.#answerGenerated(route, url);
   }
 

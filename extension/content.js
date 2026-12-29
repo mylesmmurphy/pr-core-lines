@@ -13,7 +13,8 @@ let classify;
 // push say, make a new key, which loads the counts again.
 const results = new Map();
 
-// What GitHub said for each of those keys, so that changing a setting doesn't ask again:
+// What GitHub said for each of those keys, so that changing a setting doesn't ask again. Each
+// is a promise, since a setting can change before GitHub has answered:
 // { files, unlisted, isGenerated }. The first two are from fetchFiles, and isGenerated maps the
 // paths asked about to GitHub's verdict.
 const answers = new Map();
@@ -23,9 +24,15 @@ const pills = new Map();
 
 async function loadResult(key, pullRequestUrl, expected) {
   if (!answers.has(key)) {
-    answers.set(key, { ...(await fetchFiles(pullRequestUrl, expected)), isGenerated: new Map() });
+    const answer = fetchFiles(pullRequestUrl, expected).then((list) => ({
+      ...list,
+      isGenerated: new Map(),
+    }));
+    answers.set(key, answer);
+    // So that "Try again" asks again.
+    answer.catch(() => answers.delete(key));
   }
-  const { files, unlisted, isGenerated } = answers.get(key);
+  const { files, unlisted, isGenerated } = await answers.get(key);
   const addUp = (generatedPaths) => ({
     state: 'ready',
     categories: addUpLines(files, categories, classify, generatedPaths),

@@ -398,6 +398,23 @@ test.describe('on an open pull request', () => {
     expect(github.requests.batches).toHaveLength(1);
   });
 
+  test('a change while the list is loading doesn’t ask for it again', async ({
+    github,
+    extension,
+  }) => {
+    const release = github.holdRequests('file_tree');
+    await github.open();
+    await expect(github.pill).toHaveAccessibleName('Core lines: loading');
+    await expect.poll(() => github.requests.list).toBe(1);
+    await extension.worker.evaluate(() => chrome.storage.sync.set({ useGitHubCheck: false }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    release();
+    await expect(github.pill).toHaveText('Core+1,700−35');
+    expect(github.requests.list).toBe(1);
+    expect(github.requests.batches).toEqual([]);
+  });
+
   test('asks GitHub only about files that newly count as core', async ({
     github,
     settingsPage,

@@ -86,7 +86,7 @@ const PILL_STYLES = `
     /* Grows for long numbers. */
     width: max-content;
     min-width: 288px;
-    max-width: min(360px, 100vw - 16px);
+    max-width: min(400px, 100vw - 16px);
     margin: 6px 0;
     padding: 12px 16px;
     /* Only seen in high contrast modes. The shadow draws the edge otherwise. */
@@ -231,9 +231,9 @@ const PILL_STYLES = `
     white-space: nowrap;
   }
 
-  /* Cuts off a name that doesn't fit. */
+  /* Cuts off a long name, but leaves room for the dot and "Generated" in any font. */
   tbody th {
-    min-width: 80px;
+    min-width: calc(16px + 9ch);
     max-width: 0;
     padding-left: 0;
     overflow: hidden;
