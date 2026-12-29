@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- At 16 pixels the squares overlap by two pixels and the signs are one pixel thick. -->
+  <path d="M0 2A2 2 0 0 1 2 0H7A2 2 0 0 1 9 2V7A2 2 0 0 1 7 9H2A2 2 0 0 1 0 7Z" fill="#009c70" />
+  <path d="M7 9A2 2 0 0 1 9 7H14A2 2 0 0 1 16 9V14A2 2 0 0 1 14 16H9A2 2 0 0 1 7 14Z" fill="#f04d5d" />
+  <path d="M7 9A2 2 0 0 1 9 7A2 2 0 0 1 7 9Z" fill="#872b58" />
+  <path d="M2 4.5H7M4.5 2V7M9 11.5H14" stroke="#fff" />
+</svg>
