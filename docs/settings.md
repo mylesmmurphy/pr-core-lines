@@ -10,7 +10,8 @@ Click the extension's toolbar icon, or the gear in the popover. Changes save by 
 - **Use GitHub's generated check:** before a file counts as core, the extension asks GitHub whether it is generated. That covers `linguist-generated` rules in `.gitattributes` and "Code generated … DO NOT EDIT" comments. Turn it off to sort files by path alone. The count then appears sooner, but some generated files count as core.
 - **Show in narrow windows:** GitHub hides its own totals when the window is narrow, and the pill goes with them. Turn this on to show the pill anyway, above the tabs.
 - **Categories:** open one to change its patterns or delete it, or click the pencil to rename it. The **+** adds one at the top, so it wins over the others.
-- **Undo and reset:** you can undo a reset, delete or import until your next change.
+- **Order:** each file goes in the first category that matches, from top to bottom. To move a category, drag it by the grip that appears when you point at it, or press Tab until you reach the grip and use the up and down arrow keys.
+- **Undo and reset:** you can undo a move, reset, delete or import until your next change.
 
 Core is always whatever is left over. Generated can't be deleted, because GitHub's check needs it.
 
@@ -44,7 +45,7 @@ The share icon at the top right exports your settings as JSON, to copy or downlo
 }
 ```
 
-- **Order matters.** Each file goes in the first category that matches.
+- **Order matters,** as it does in the panel.
 - **Built-in categories** are `generated`, `tests` and `docs`. Add a `name` or `patterns` to change one, or leave out `tests` or `docs` to delete it. If `generated` is missing, it goes last.
 - **Your own categories** need a `name` and `patterns`. The `color` is optional: purple, teal, pink, yellow, coral or lime.
 - **`useGitHubCheck`** is on if you leave it out.

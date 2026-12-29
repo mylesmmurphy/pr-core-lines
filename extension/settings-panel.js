@@ -2,6 +2,9 @@
 
 const SAVE_DELAY_MS = 400;
 
+// How far a press on a grip has to go before it moves the category, rather than opens it.
+const MIN_DRAG_PX = 3;
+
 const getById = (id) => document.getElementById(id);
 const statusLine = getById('status');
 const undoButton = getById('undo');
@@ -13,17 +16,18 @@ const tabs = [getById('exportTab'), getById('importTab')];
 
 let settings;
 
-// The settings before the last reset, delete or import, for the Undo button.
+// The settings before the last move, reset, delete or import, for the Undo button.
 let previousSettings = null;
 
 let saveTimer = null;
 
-async function save() {
+/** Saves the settings, then says so. */
+async function save(message = 'Saved') {
   clearTimeout(saveTimer);
   saveTimer = null;
   try {
     await saveSettings(settings);
-    statusLine.textContent = 'Saved';
+    statusLine.textContent = message;
     statusLine.className = 'note';
   } catch {
     const tooLong = settings.categories.find(isTooLong);
@@ -60,9 +64,107 @@ function handleEdit() {
   saveTimer = setTimeout(save, SAVE_DELAY_MS);
 }
 
+/** Slides a row to its place from where it was in the window. */
+function slideFrom(row, oldTop) {
+  const distance = oldTop - (row.offsetTop - window.scrollY);
+  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return row.animate(
+    { translate: [`0 ${distance}px`, '0 0'] },
+    { duration: isStill ? 0 : 150, easing: 'ease-out' },
+  );
+}
+
+/** Swaps a row with the one next to it. Takes only that one out of the page and back in, which
+    would make the row itself lose the pointer and the focus. */
+function swap(row, neighbor) {
+  const oldTop = neighbor.getBoundingClientRect().top;
+  if (neighbor === row.previousElementSibling) row.after(neighbor);
+  else row.before(neighbor);
+  slideFrom(neighbor, oldTop);
+}
+
+/** Saves the categories in the order of their rows, if a row was moved. This can be undone. */
+function saveOrder(movedRow) {
+  const rows = [...list.children];
+  const categories = rows.map((row) => settings.categories.find(({ id }) => id === row.dataset.id));
+  if (categories.every((category, i) => category === settings.categories[i])) return;
+
+  previousSettings = settings;
+  settings = { ...settings, categories };
+  updateButtons();
+  save(`Moved to ${rows.indexOf(movedRow) + 1} of ${rows.length}`);
+}
+
+/** Lets a row be dragged by its grip, or moved with the arrow keys. */
+function makeMovable(row) {
+  const grip = row.querySelector('.grip');
+  const details = row.querySelector('details');
+  const header = row.querySelector('summary');
+  const getMiddle = (other) => other.offsetTop + other.offsetHeight / 2;
+
+  grip.addEventListener('keydown', (event) => {
+    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const isUp = event.key === 'ArrowUp';
+    const neighbor = isUp ? row.previousElementSibling : row.nextElementSibling;
+    if (!neighbor) return;
+
+    const oldTop = row.getBoundingClientRect().top;
+    swap(row, neighbor);
+    row.scrollIntoView({ block: 'nearest' });
+    slideFrom(row, oldTop);
+    saveOrder(row);
+  });
+
+  /** Draws the row this far down, within the list, and swaps it with any it is halfway over. */
+  function dragTo(wantedTop) {
+    const lastTop = list.offsetTop + list.offsetHeight - row.offsetHeight;
+    const top = Math.max(list.offsetTop, Math.min(wantedTop, lastTop));
+    const bottom = top + header.offsetHeight;
+    let other;
+    while ((other = row.previousElementSibling) && top < getMiddle(other)) swap(row, other);
+    while ((other = row.nextElementSibling) && bottom > getMiddle(other)) swap(row, other);
+
+    row.style.translate = `0 ${top - row.offsetTop}px`;
+    row.scrollIntoView({ block: 'nearest' });
+  }
+
+  let drag = null;
+  grip.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    grip.setPointerCapture(event.pointerId);
+    drag = { startY: event.pageY, offset: event.pageY - row.offsetTop, hasMoved: false };
+  });
+  grip.addEventListener('pointermove', (event) => {
+    if (!drag) return;
+    if (!drag.hasMoved) {
+      if (Math.abs(event.pageY - drag.startY) < MIN_DRAG_PX) return;
+      drag.hasMoved = true;
+      details.open = false;
+      row.classList.add('moving');
+    }
+    dragTo(event.pageY - drag.offset);
+  });
+  // However the press ends.
+  grip.addEventListener('lostpointercapture', async () => {
+    const { hasMoved } = drag;
+    drag = null;
+    if (!hasMoved) {
+      // The grip covers the start of the row, which opens it everywhere else.
+      details.open = !details.open;
+      return;
+    }
+    const oldTop = row.getBoundingClientRect().top;
+    row.style.translate = '';
+    saveOrder(row);
+    await slideFrom(row, oldTop).finished;
+    if (!drag) row.classList.remove('moving');
+  });
+}
+
 /** Adds a category's row, which opens to edit it. */
 function createRow(category) {
-  const row = template.content.cloneNode(true).querySelector('details');
+  const row = template.content.cloneNode(true).querySelector('.category');
   const find = (selector) => row.querySelector(selector);
   const nameField = find('.edit-name');
   const patternsField = find('.edit-patterns');
@@ -84,6 +186,7 @@ function createRow(category) {
   );
   patternsField.value = category.patterns;
   update();
+  makeMovable(row);
 
   // Renaming works like a title on GitHub: Enter keeps the new name, and Escape the old one.
   let oldName;
@@ -136,10 +239,12 @@ function createRow(category) {
 
 /** Shows the settings, keeping the same category open. */
 function draw() {
-  const openId = list.querySelector('[open]')?.dataset.id;
+  const openId = list.querySelector('[open]')?.parentElement.dataset.id;
   for (const input of switches) input.checked = settings[input.id];
   list.replaceChildren(...settings.categories.map(createRow));
-  for (const row of list.children) row.open = row.dataset.id === openId;
+  for (const row of list.children) {
+    row.querySelector('details').open = row.dataset.id === openId;
+  }
   updateButtons();
 }
 
@@ -173,7 +278,7 @@ function addCategory() {
   draw();
 
   const row = list.firstElementChild;
-  row.open = true;
+  row.querySelector('details').open = true;
   row.querySelector('.rename').click();
 }
 
