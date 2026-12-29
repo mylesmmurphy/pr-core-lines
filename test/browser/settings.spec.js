@@ -402,6 +402,89 @@ test.describe('the settings panel', () => {
   });
 });
 
+test.describe('settings open in two places', () => {
+  const STORIES = { id: 'x', name: 'Stories', color: 'purple', patterns: '*.stories.tsx' };
+
+  // One stays open, untouched, while something changes in the other.
+  const testBoth = test.extend({
+    olderPage: async ({ browserWithExtension, extension, settingsPage }, use) => {
+      await extension.worker.evaluate(
+        (category) =>
+          chrome.storage.sync.set({
+            'category:x': category,
+            order: ['x', 'generated', 'tests', 'docs'],
+          }),
+        STORIES,
+      );
+      await settingsPage.reload();
+      const page = await browserWithExtension.newPage();
+      await page.goto(extension.settingsUrl);
+      for (const each of [page, settingsPage]) await expect(getRows(each)).toHaveCount(4);
+      await use(page);
+      await page.close();
+    },
+  });
+
+  const CHANGES = {
+    'an edit': async (page) => {
+      await openCategory(page, 'Stories');
+      await getPatterns(page).fill('*.story.tsx');
+    },
+    'a deleted category': async (page) => {
+      await openCategory(page, 'Stories');
+      await getButton(page, 'Delete category').click();
+    },
+    'a reset': (page) => getButton(page, 'Reset all settings').click(),
+    'a move': (page) => getGrip(page, 'Docs').press('ArrowUp'),
+  };
+
+  for (const [name, change] of Object.entries(CHANGES)) {
+    testBoth(
+      `${name} isn’t undone from the older one`,
+      async ({ settingsPage: page, olderPage, extension }) => {
+        const before = await extension.getStored();
+        await change(page);
+        await expect.poll(extension.getStored).not.toEqual(before);
+        const changed = await extension.getStored();
+        await expect
+          .poll(() => getRows(olderPage).locator('summary').allInnerTexts())
+          .toEqual(await getRows(page).locator('summary').allInnerTexts());
+
+        await getNarrowSwitch(olderPage).click();
+        await expect.poll(extension.getStored).toEqual({ ...changed, showWhenNarrow: true });
+        await expect(getNarrowSwitch(page)).toBeChecked();
+      },
+    );
+  }
+
+  testBoth('leaves alone what you are typing', async ({ olderPage: page, extension }) => {
+    await openCategory(page, 'Stories');
+    await getPatterns(page).pressSequentially('\n*.new');
+    await extension.worker.evaluate(() => chrome.storage.sync.set({ useGitHubCheck: false }));
+    await page.keyboard.type('.tsx');
+    await expect(page.getByRole('status')).toHaveText('Saved');
+    await expect(getPatterns(page)).toHaveValue('*.stories.tsx\n*.new.tsx');
+    await expect(getPatterns(page)).toBeFocused();
+    expect((await extension.getStored())['category:x'].patterns).toBe('*.stories.tsx\n*.new.tsx');
+  });
+
+  testBoth('its own changes don’t redraw a page', async ({ olderPage: page, extension }) => {
+    const rows = await getRows(page).elementHandles();
+    await getGrip(page, 'Docs').focus();
+    // Faster than each is saved.
+    await page.evaluate(() => {
+      for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowUp'])
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    });
+    await expect
+      .poll(async () => (await extension.getStored()).order)
+      .toEqual(['docs', 'x', 'generated', 'tests']);
+    await page.waitForTimeout(200);
+    for (const row of rows) expect(await row.evaluate((element) => element.isConnected)).toBe(true);
+    await expect(getGrip(page, 'Docs')).toBeFocused();
+  });
+});
+
 test.describe('moving a category', () => {
   const getNames = (page) => getRows(page).locator('.name');
   /** Drags a category by its grip, this far down. */

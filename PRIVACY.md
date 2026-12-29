@@ -4,10 +4,11 @@ PR Core Lines has no server, no tracking and no ads. It talks only to github.com
 
 ## What it reads
 
-On a pull request page, it reads GitHub's line totals from the page header. It then makes two kinds of request to github.com, the same ones GitHub's own pages make:
+On a pull request page, it reads GitHub's line totals from the page header. It then makes these requests to github.com, the same ones GitHub's own pages make:
 
 - **The list of changed files**, with the number of lines added and deleted in each.
 - **Whether files are generated**, for the files your patterns don't match. GitHub's answer also includes the changed code in those files. The extension ignores that part and doesn't keep it. If you turn off **Use GitHub's generated check** in the settings, this request isn't made.
+- **The "Files changed" page**, only if GitHub can't give the list above, which happens with file names such as `日本語`. This has the same list. It also includes some of the changed code, which the extension ignores and doesn't keep.
 
 These requests use your normal GitHub session, so they can only reach what you can already open. The extension never sees your password and doesn't ask for a token.
 

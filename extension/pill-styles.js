@@ -120,12 +120,12 @@ const PILL_STYLES = `
   }
 
   /* The popover says the same, in the same place. */
-  .partial:is(:hover, :focus-visible):not(:has(+ :popover-open))::after {
+  .has-warning:is(:hover, :focus-visible):not(:has(+ :popover-open))::after {
     content: attr(data-tooltip);
   }
 
   .settings::after,
-  .partial::after {
+  .has-warning::after {
     position: absolute;
     z-index: 1;
     top: calc(100% + 4px);
@@ -252,6 +252,8 @@ const PILL_STYLES = `
     background: var(--button-default-bgColor-rest, ButtonFace);
     font-weight: 500;
   }
+
+  table + .retry { margin-top: 8px; }
 
   .retry:hover { background: var(--button-default-bgColor-hover, ButtonFace); }
 

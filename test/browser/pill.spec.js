@@ -245,6 +245,139 @@ test('has no warning on a complete count', async ({ github }) => {
   );
 });
 
+// GitHub's file list fails if any file has a name like these.
+test.describe('when GitHub can’t list the files', () => {
+  test.beforeEach(({ github }) => {
+    github.files = [
+      { path: 'src/日本語/café.go', linesAdded: 12, linesDeleted: 0 },
+      { path: 'src/main.go', linesAdded: 5, linesDeleted: 2 },
+      { path: 'src/schéma.go', linesAdded: 100, linesDeleted: 9 },
+      { path: 'docs/naïve.md', linesAdded: 3, linesDeleted: 0 },
+    ];
+    github.generated = ['src/schéma.go'];
+    github.statuses = { file_tree: 500 };
+  });
+
+  test('gets them from its Files changed page', async ({ github }) => {
+    await github.open();
+    await expect(github.pill).toHaveText('Core+17−2');
+    await expect(github.pill.locator('.warning')).toHaveCount(0);
+
+    await github.pill.click();
+    await expect(github.breakdown.getByRole('row')).toHaveText([
+      'CategoryFilesAddedDeleted',
+      'Core2 files+17−2',
+      'Tests0 files+0−0',
+      'Docs1 file+3−0',
+      'Generated1 file+100−9',
+    ]);
+    expect(github.requests).toMatchObject({ list: 1, filesPage: 1 });
+  });
+
+  test('suggests signing in, which that page needs', async ({ github }) => {
+    github.isSignedIn = false;
+    await github.open();
+    await expect(github.pill).toHaveText('Core unavailable');
+    await github.pill.click();
+    await expect(github.breakdown).toContainText("error (500). If you're signed out, signing in");
+  });
+
+  test('doesn’t try that page if GitHub refused the list', async ({ github }) => {
+    for (const status of [404, 429]) {
+      github.statuses = { file_tree: status };
+      await github.open();
+      await expect(github.pill).toHaveText('Core unavailable');
+    }
+    expect(github.requests).toMatchObject({ list: 2, filesPage: 0 });
+  });
+});
+
+test.describe('when only GitHub’s generated check fails', () => {
+  test.beforeEach(({ github }) => {
+    github.statuses = { diff_entries: 500 };
+    github.generated = ['src/client.go'];
+  });
+
+  test('shows the count with a warning, and can try again', async ({ page, github }) => {
+    await github.open();
+    await expect(github.pill).toHaveText('Core+1,700−35');
+    await expect(github.pill).toHaveAccessibleName(
+      'Core lines: 1,700 added, 35 deleted, may include generated files',
+    );
+    await expect(github.pill.locator('.warning')).toBeVisible();
+
+    await github.pill.click();
+    await expect(github.breakdown).toContainText('5 files changed');
+    await expect(github.breakdown).toContainText(
+      "GitHub's generated check failed, so core may include generated files. GitHub returned an error (500).",
+    );
+
+    github.statuses = {};
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(github.pill).toHaveText('Core+1,200−30');
+    await expect(github.pill).toHaveAccessibleName('Core lines: 1,200 added, 30 deleted');
+    await expect(github.breakdown.locator('.warning')).toHaveCount(0);
+    await expect(github.breakdown).toBeFocused();
+    expect(github.requests.list).toBe(1);
+  });
+
+  test('says why if GitHub changes its answer', async ({ page, github }) => {
+    await page.route('**/diff_entries*', (route) => route.fulfill({ json: { entries: [] } }));
+    github.statuses = {};
+    await github.open();
+    await expect(github.pill).toHaveText('Core+1,700−35');
+    await github.pill.click();
+    await expect(github.breakdown).toContainText('needs an update');
+  });
+
+  test('keeps the answers it got, and soon stops asking', async ({ page, github }) => {
+    github.files = Array.from({ length: 400 }, (_, i) => ({ path: `${i}.go`, linesAdded: 1 }));
+    github.generated = ['0.go', '399.go'];
+    github.statuses = {};
+    let sent = 0;
+    // The first request works. The others that start with it fail.
+    await page.route('**/diff_entries*', (route) => {
+      sent += 1;
+      return sent === 1 ? route.fallback() : route.fulfill({ status: 429 });
+    });
+    await github.open();
+    await expect(github.pill).toHaveText('Core+399−0');
+    await expect(github.pill.locator('.warning')).toBeVisible();
+    expect(sent).toBeLessThanOrEqual(5);
+
+    await page.unroute('**/diff_entries*');
+    await github.pill.click();
+    await expect(github.breakdown).toContainText('limiting requests');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(github.pill).toHaveText('Core+398−0');
+    const asked = github.requests.batches.flat();
+    expect(asked.length).toBe(400);
+    expect(new Set(asked).size).toBe(400);
+  });
+
+  test('still asks about the other files if one request fails', async ({ page, github }) => {
+    github.files = Array.from({ length: 400 }, (_, i) => ({ path: `${i}.go`, linesAdded: 1 }));
+    github.generated = ['399.go'];
+    github.statuses = {};
+    await page.route(/diff_entries\?paths=0\.go/, (route) => route.fulfill({ status: 500 }));
+    await github.open();
+    await expect(github.pill).toHaveText('Core+399−0');
+    await expect(github.pill.locator('.warning')).toBeVisible();
+    expect(github.requests.batches.flat()).toHaveLength(360);
+  });
+
+  test('warns about both problems on a very large pull request', async ({ github }) => {
+    github.files = Array.from({ length: 3000 }, (_, i) => ({ path: `${i}.go`, linesAdded: 1 }));
+    github.totals = { added: 4500, deleted: 20 };
+    await github.open();
+    await expect(github.pill).toHaveAccessibleName(
+      'Core lines: 3,000 added, 0 deleted, in the first 3,000 files only, may include generated files',
+    );
+    await github.pill.click();
+    await expect(github.breakdown.locator('.note')).toHaveCount(2);
+  });
+});
+
 test.describe('when the count can’t be loaded', () => {
   const PROBLEMS = {
     'you have no access': [{ status: 404 }, /didn't allow access .* \(404\)/],

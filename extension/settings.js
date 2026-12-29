@@ -13,8 +13,9 @@ const DEFAULT_ORDER = DEFAULT_CATEGORIES.map((category) => category.id);
 // The colors for new categories, which settings.css defines.
 const NEW_COLORS = ['purple', 'teal', 'pink', 'yellow', 'coral', 'lime'];
 
-// What is stored now, as far as this page knows, so that saving can remove what is out of date.
-let storedKeys = [];
+// What is stored now, as far as this page knows. Saving removes what is out of date, and a
+// change to anything else must have come from another page or browser.
+let lastStored = {};
 
 function getStorageKey(id) {
   return `category:${id}`;
@@ -64,16 +65,16 @@ function fromStored(stored) {
 }
 
 async function loadSettings() {
-  const stored = await chrome.storage.sync.get();
-  storedKeys = Object.keys(stored);
-  return fromStored(stored);
+  lastStored = await chrome.storage.sync.get();
+  return fromStored(lastStored);
 }
 
 /** Saves all settings. Fails if Chrome won't store them, for example because a list is too long. */
 async function saveSettings(settings) {
-  const stored = toStored(settings);
-  const outdated = storedKeys.filter((key) => !(key in stored));
-  storedKeys = Object.keys(stored);
+  // A copy, because the panel keeps changing the categories.
+  const stored = structuredClone(toStored(settings));
+  const outdated = Object.keys(lastStored).filter((key) => !(key in stored));
+  lastStored = stored;
 
   // Both start at once, since the panel can close at any moment.
   await Promise.all([chrome.storage.sync.set(stored), chrome.storage.sync.remove(outdated)]);
@@ -85,9 +86,25 @@ function isTooLong(category) {
   return new Blob([item]).size > chrome.storage.sync.QUOTA_BYTES_PER_ITEM;
 }
 
-/** Calls back with all settings whenever one changes, in this browser or a synced one. */
+/** Whether two values hold the same. Chrome doesn't keep the order of an object's keys. */
+function isSame(a, b) {
+  if (typeof a !== 'object' || typeof b !== 'object') return a === b;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => isSame(a[key], b[key]));
+}
+
+/** Calls back with all settings whenever another page or a synced browser changes them. */
 function onSettingsChange(callback) {
   chrome.storage.onChanged.addListener(async (changes, area) => {
-    if (area === 'sync') callback(await loadSettings());
+    if (area !== 'sync') return;
+    const before = lastStored;
+    const stored = await chrome.storage.sync.get();
+    // This page saved again in the meantime, so what it just read is already out of date.
+    if (lastStored !== before) return;
+    // This page's own change.
+    if (isSame(stored, lastStored)) return;
+
+    lastStored = stored;
+    callback(fromStored(stored));
   });
 }

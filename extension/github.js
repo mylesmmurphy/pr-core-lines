@@ -71,19 +71,41 @@ async function fetchJson(url) {
   } catch {
     throw new Error("Couldn't reach GitHub. Check your connection.");
   }
-  if (!response.ok) throw new Error(describeStatus(response.status));
+  if (!response.ok) {
+    throw Object.assign(new Error(describeStatus(response.status)), { status: response.status });
+  }
   return response.json();
 }
 
+/** Gets GitHub's list of changed files, using the request behind its file tree. */
+async function fetchFileList(pullRequestUrl) {
+  try {
+    const { diffs } = await fetchJson(`${pullRequestUrl}/page_data/file_tree`);
+    return diffs;
+  } catch (error) {
+    // GitHub answers 500 if any file has a name like "日本語" or "café". The request behind its
+    // "Files changed" page still works then, if you're signed in. It is slower, because the
+    // answer also has some of the changed code.
+    if (!(error.status >= 500)) throw error;
+    const page = await fetchJson(`${pullRequestUrl}/changes`).catch(() => null);
+    const files = page?.payload?.pullRequestsChangesRoute?.diffSummaries;
+    if (!Array.isArray(files)) {
+      const message = `${error.message} If you're signed out, signing in may help.`;
+      throw new Error(message, { cause: error });
+    }
+    return files;
+  }
+}
+
 /**
- * Gets every changed file with its line counts, using the request behind GitHub's file tree.
+ * Gets every changed file with its line counts.
  * Fails if they don't add up to the totals on the page, so a wrong number is never shown.
  *
  * Returns { files, unlisted }. GitHub only lists the first 3,000 files, so `unlisted` has the
  * lines in the rest, as { added, deleted }. It is null if the list is complete.
  */
 async function fetchFiles(pullRequestUrl, expected) {
-  const { diffs } = await fetchJson(`${pullRequestUrl}/page_data/file_tree`);
+  const diffs = await fetchFileList(pullRequestUrl);
   if (!Array.isArray(diffs)) {
     throw new Error('GitHub changed how it lists files, so PR Core Lines needs an update.');
   }
@@ -108,25 +130,38 @@ async function fetchFiles(pullRequestUrl, expected) {
   );
 }
 
-/** Asks GitHub which of these files it treats as generated. */
+/**
+ * Asks GitHub which of these files it treats as generated.
+ *
+ * Returns { verdicts, error }. `verdicts` maps each path to true or false. If a request fails,
+ * `error` says why and the paths that weren't answered are missing. Otherwise it is null.
+ */
 async function fetchGeneratedPaths(pullRequestUrl, paths) {
   const batches = [];
   for (let i = 0; i < paths.length; i += FILES_PER_REQUEST) {
     batches.push(paths.slice(i, i + FILES_PER_REQUEST));
   }
 
-  const generated = new Set();
+  const verdicts = new Map();
   async function work() {
     while (batches.length > 0) {
+      const batch = batches.shift();
       // GitHub expects each path encoded, then the whole list encoded again.
-      const list = encodeURIComponent(batches.shift().map(encodeURIComponent).join(','));
+      const list = encodeURIComponent(batch.map(encodeURIComponent).join(','));
       const entries = await fetchJson(`${pullRequestUrl}/page_data/diff_entries?paths=${list}`);
+      if (!Array.isArray(entries)) {
+        throw new Error('GitHub changed its answer, so PR Core Lines needs an update.');
+      }
+      for (const path of batch) verdicts.set(path, false);
       for (const entry of entries) {
         // newTreeEntry is null for deleted files, so those stay core.
-        if (entry.newTreeEntry?.isGenerated) generated.add(entry.path);
+        if (entry.newTreeEntry?.isGenerated) verdicts.set(entry.path, true);
       }
     }
   }
-  await Promise.all(Array.from({ length: REQUESTS_AT_ONCE }, work));
-  return generated;
+
+  // A worker stops at its first failure, so if GitHub limits requests, few more are sent.
+  const outcomes = await Promise.allSettled(Array.from({ length: REQUESTS_AT_ONCE }, work));
+  const failure = outcomes.find((outcome) => outcome.status === 'rejected');
+  return { verdicts, error: failure?.reason ?? null };
 }
