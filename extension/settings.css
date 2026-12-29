@@ -446,10 +446,11 @@ details {
   flex: none;
 }
 
-/* The pencil goes right after the name, and the name field over it. */
+/* The pencil goes right after the name, and the name field over it. Each row has its own anchor
+   (see createRow), which also holds them in place while the row closes. */
 
-[open] > summary .name {
-  anchor-name: --open-name;
+.name {
+  anchor-name: var(--name-anchor);
 }
 
 [open] > summary .count {
@@ -460,7 +461,7 @@ details {
 .edit-name {
   position: absolute;
   top: 4px;
-  position-anchor: --open-name;
+  position-anchor: var(--name-anchor);
 }
 
 .rename {

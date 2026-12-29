@@ -166,6 +166,24 @@ test.describe('the settings panel', () => {
     });
   }
 
+  test('keeps the pencil beside the name while a category closes', async ({
+    settingsPage: page,
+  }) => {
+    await openCategory(page, 'Tests');
+    await expect(getButton(page, 'Rename category')).toBeVisible();
+    // Slow enough to catch the category part-way.
+    await page.addStyleTag({ content: '::details-content { transition-duration: 20s; }' });
+    const gap = await getRows(page)
+      .nth(1)
+      .evaluate(async (row) => {
+        row.querySelector('summary').click();
+        for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
+        const name = row.querySelector('.name').getBoundingClientRect();
+        return row.querySelector('.rename').getBoundingClientRect().left - name.right;
+      });
+    expect(gap).toBe(2);
+  });
+
   test('opens with the switches where they were saved, rather than moving them there', async ({
     settingsPage: page,
     extension,

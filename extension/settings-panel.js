@@ -77,6 +77,7 @@ function createRow(category) {
   }
 
   row.dataset.id = category.id;
+  row.style.setProperty('--name-anchor', `--name-${category.id}`);
   find('.dot').style.setProperty(
     '--category-color',
     `var(--data-${category.color}-color-emphasis)`,
