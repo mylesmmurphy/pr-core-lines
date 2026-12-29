@@ -429,9 +429,64 @@ summary:hover {
   background: var(--bgColor-muted);
 }
 
-details {
+.category {
   position: relative;
   border-bottom: 1px solid var(--borderColor-default);
+}
+
+/* The grip. The rest of the row makes room for it. */
+
+.grip {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+}
+
+.grip:hover {
+  background: none;
+}
+
+.grip .icon {
+  stroke-width: 2;
+}
+
+/* Only someone using the keyboard needs to be told how it works. */
+.grip:hover::after {
+  content: none;
+}
+
+.grip:focus-visible::after {
+  content: attr(aria-label) ' with ↑ ↓';
+  right: auto;
+  left: 0;
+}
+
+.category:not(.renaming):has(:is(summary, .rename, .grip):hover, .grip:focus-visible),
+.moving {
+  .grip {
+    opacity: 1;
+  }
+
+  summary {
+    padding-left: 26px;
+  }
+}
+
+.moving {
+  z-index: 1;
+  background: var(--overlay-bgColor);
+  box-shadow: var(--shadow-floating-small);
+
+  .grip {
+    cursor: grabbing;
+  }
 }
 
 .name {
@@ -642,10 +697,34 @@ dialog::backdrop {
   }
 
   .button,
-  button,
-  summary {
+  button {
     transition: 80ms;
     transition-property: color, background-color;
+  }
+
+  summary {
+    transition:
+      background-color 80ms,
+      padding-left 150ms ease-out;
+  }
+
+  .grip {
+    transition: opacity 150ms ease-out;
+  }
+
+  .category {
+    transition: box-shadow 150ms ease-out;
+  }
+
+  /* Waits a moment, so that rows stay still while the pointer only passes over them. */
+  .category:not(.moving):has(:hover) {
+    .grip {
+      transition-delay: 150ms;
+    }
+
+    summary {
+      transition-delay: 0s, 150ms;
+    }
   }
 
   .switch input,

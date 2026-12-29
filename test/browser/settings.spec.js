@@ -1,9 +1,14 @@
-const { test, expect } = require('./fake-github.js');
+const { test, expect, FILES } = require('./fake-github.js');
 
 const getSwitch = (page) => page.getByRole('switch', { name: /GitHub's generated check/ });
 const getNarrowSwitch = (page) => page.getByRole('switch', { name: 'Show in narrow windows' });
 const getRows = (page) => page.locator('details');
 const getButton = (page, name) => page.getByRole('button', { name, exact: true });
+const getGrip = (page, name) =>
+  page
+    .locator('.category')
+    .filter({ hasText: name })
+    .getByRole('button', { name: 'Move category' });
 const getName = (page) => page.getByRole('textbox', { name: 'Category name' });
 const getPatterns = (page) => page.getByRole('textbox', { name: 'Patterns' });
 
@@ -262,16 +267,19 @@ test.describe('the settings panel', () => {
         );
         return visible
           .map((element) => {
+            const isGrip = element.closest('.grip');
             const isClickable = element.closest('button, a, summary, .switch');
             const isText = element.closest('textarea, input');
             const isError = element.closest('#importError');
-            const expected = isClickable
-              ? 'pointer'
-              : isText
-                ? 'text'
-                : isError
-                  ? 'auto'
-                  : 'default';
+            const expected = isGrip
+              ? 'grab'
+              : isClickable
+                ? 'pointer'
+                : isText
+                  ? 'text'
+                  : isError
+                    ? 'auto'
+                    : 'default';
             const { cursor } = getComputedStyle(element);
             return cursor === expected ? null : `${element.outerHTML.slice(0, 60)}: ${cursor}`;
           })
@@ -394,6 +402,166 @@ test.describe('the settings panel', () => {
   });
 });
 
+test.describe('moving a category', () => {
+  const getNames = (page) => getRows(page).locator('.name');
+  /** Drags a category by its grip, this far down. */
+  async function drag(page, name, distance) {
+    const { x, y, width, height } = await getGrip(page, name).boundingBox();
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2, y + height / 2 + distance, { steps: 8 });
+  }
+
+  test('by dragging changes the order, and can be undone', async ({
+    settingsPage: page,
+    extension,
+  }) => {
+    await drag(page, 'Docs', -45);
+    await expect(getNames(page)).toHaveText(['Generated', 'Docs', 'Tests']);
+    // Not until it is let go.
+    expect(await extension.getStored()).toEqual({});
+
+    await page.mouse.up();
+    await expect(page.getByRole('status')).toHaveText('Moved to 2 of 3');
+    expect(await extension.getStored()).toEqual({ order: ['generated', 'docs', 'tests'] });
+
+    await getButton(page, 'Undo').click();
+    await expect(getNames(page)).toHaveText(['Generated', 'Tests', 'Docs']);
+    await expect.poll(extension.getStored).toEqual({});
+  });
+
+  test('goes no further than the ends of the list', async ({ settingsPage: page }) => {
+    const list = await page.locator('#categories').boundingBox();
+    const getBox = () => page.locator('.moving').boundingBox();
+
+    await drag(page, 'Generated', 400);
+    await expect(getNames(page)).toHaveText(['Tests', 'Docs', 'Generated']);
+    const { y, height } = await getBox();
+    expect(y + height).toBeCloseTo(list.y + list.height, 0);
+
+    await page.mouse.move(12, 0, { steps: 8 });
+    await expect(getNames(page)).toHaveText(['Generated', 'Tests', 'Docs']);
+    expect((await getBox()).y).toBeCloseTo(list.y, 0);
+  });
+
+  test('back to where it was changes nothing', async ({ settingsPage: page, extension }) => {
+    await drag(page, 'Docs', -45);
+    await page.mouse.move(12, 600, { steps: 8 });
+    await page.mouse.up();
+
+    await expect(page.locator('.moving')).toHaveCount(0);
+    await expect(getNames(page)).toHaveText(['Generated', 'Tests', 'Docs']);
+    await expect(getButton(page, 'Undo')).toBeHidden();
+    expect(await extension.getStored()).toEqual({});
+  });
+
+  test('closes it, and works past one that is open', async ({ settingsPage: page }) => {
+    await openCategory(page, 'Docs');
+    await drag(page, 'Docs', -45);
+    await page.mouse.up();
+    await expect(page.locator('[open]')).toHaveCount(0);
+    await expect(getNames(page)).toHaveText(['Generated', 'Docs', 'Tests']);
+
+    await openCategory(page, 'Docs');
+    await expect(getPatterns(page)).toBeVisible();
+    await expect(page.locator('.moving')).toHaveCount(0);
+    await drag(page, 'Generated', 400);
+    await page.mouse.up();
+    await expect(getNames(page)).toHaveText(['Docs', 'Tests', 'Generated']);
+    await expect(getPatterns(page)).toBeVisible();
+  });
+
+  test('works with the arrow keys, which keep the focus', async ({
+    settingsPage: page,
+    extension,
+  }) => {
+    const grip = getGrip(page, 'Tests');
+    await grip.focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(getNames(page)).toHaveText(['Tests', 'Generated', 'Docs']);
+    await expect(page.getByRole('status')).toHaveText('Moved to 1 of 3');
+    await page.keyboard.press('ArrowUp');
+    await expect(getNames(page)).toHaveText(['Tests', 'Generated', 'Docs']);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+
+    await expect(getNames(page)).toHaveText(['Generated', 'Docs', 'Tests']);
+    await expect(page.getByRole('status')).toHaveText('Moved to 3 of 3');
+    await expect(grip).toBeFocused();
+    expect(await extension.getStored()).toEqual({ order: ['generated', 'docs', 'tests'] });
+  });
+
+  test('shows a grip on hover or focus, and makes room for it', async ({ settingsPage: page }) => {
+    const grip = getGrip(page, 'Tests');
+    const name = getNames(page).nth(1);
+    const { x } = await name.boundingBox();
+    await expect(grip).toHaveCSS('opacity', '0');
+
+    await name.hover();
+    await expect(grip).toHaveCSS('opacity', '1');
+    await expect.poll(async () => (await name.boundingBox()).x).toBe(x + 14);
+    await page.mouse.move(0, 0);
+    await expect(grip).toHaveCSS('opacity', '0');
+    await expect.poll(async () => (await name.boundingBox()).x).toBe(x);
+
+    await page.keyboard.press('Tab');
+    await grip.focus();
+    await expect(grip).toHaveCSS('opacity', '1');
+  });
+
+  test('a click on the grip opens the category, like the rest of its row', async ({
+    settingsPage: page,
+  }) => {
+    await getGrip(page, 'Tests').click();
+    await expect(getPatterns(page)).toHaveValue(/# Test folders/);
+    await getGrip(page, 'Tests').click();
+    await expect(page.locator('[open]')).toHaveCount(0);
+  });
+
+  test('scrolls a list that doesn’t fit', async ({ settingsPage: page }) => {
+    // Cuts off the last category.
+    await page.setViewportSize({ width: 360, height: 300 });
+    const getScroll = () => page.evaluate(() => window.scrollY);
+    await drag(page, 'Generated', 20);
+    expect(await getScroll()).toBe(0);
+    for (const y of [298, 299, 298, 299, 298, 299]) await page.mouse.move(29, y);
+    expect(await getScroll()).toBeGreaterThan(0);
+    await page.mouse.up();
+    await expect(getNames(page)).toHaveText(['Tests', 'Docs', 'Generated']);
+
+    await getGrip(page, 'Docs').focus();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.keyboard.press('ArrowDown');
+    await expect(getNames(page)).toHaveText(['Tests', 'Generated', 'Docs']);
+    expect(await getScroll()).toBeGreaterThan(0);
+  });
+
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    test(`slides only if people are fine with that: ${reducedMotion}`, async ({
+      settingsPage: page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      const sliding = await getGrip(page, 'Tests').evaluate((grip) => {
+        grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true }));
+        const animations = document.getAnimations().map((animation) => animation.effect.target);
+        return animations.filter((element) => element.matches('.category')).length;
+      });
+      expect(sliding).toBe(reducedMotion === 'reduce' ? 0 : 2);
+    });
+  }
+
+  test('keeps later edits on the right category', async ({ settingsPage: page, extension }) => {
+    await getGrip(page, 'Docs').focus();
+    await page.keyboard.press('ArrowUp');
+    await openCategory(page, 'Docs');
+    await getPatterns(page).fill('guide/');
+    await expect.poll(extension.getStored).toMatchObject({
+      'category:docs': { patterns: 'guide/' },
+      order: ['generated', 'docs', 'tests'],
+    });
+  });
+});
+
 test.describe('the colours in a pattern box', () => {
   const getColors = (page) => page.locator('[open] .colors');
   const LONG_LINE = `/${'a-long-folder-name/'.repeat(8)}*.{js,ts}`;
@@ -487,6 +655,21 @@ test.describe('on an open pull request', () => {
     await expect(github.pill).toHaveText('Core+1,700−35');
     expect(github.requests.list).toBe(1);
     expect(github.requests.batches).toEqual([]);
+  });
+
+  test('the first category that matches wins, in their new order', async ({
+    github,
+    settingsPage,
+  }) => {
+    github.files = [...FILES, { path: 'tests/README.md', linesAdded: 100 }];
+    await github.open();
+    await github.pill.click();
+    await expect(github.breakdown).toContainText('Tests2 files+140');
+
+    await getGrip(settingsPage, 'Docs').focus();
+    await settingsPage.keyboard.press('ArrowUp');
+    await expect(github.breakdown).toContainText('Docs2 files+106');
+    await expect(github.breakdown).toContainText('Tests1 file+40');
   });
 
   test('asks GitHub only about files that newly count as core', async ({
