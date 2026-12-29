@@ -15,6 +15,10 @@ test.beforeEach(({ extension }) =>
   ),
 );
 
+// Playwright scrolls a tall page if it has to wait for the popover to slide in, and can then
+// click beside it.
+test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
+
 const getPill = (page) => page.getByRole('button', { name: /^Core lines: (?!loading)/ });
 
 test('counts the lines of a real pull request', async ({ page }) => {
