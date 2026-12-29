@@ -18,6 +18,7 @@ const SHARED_NAMES = [
   'findVisibleParent',
   'fromJson',
   'fromStored',
+  'getFileUrl',
   'isDefaultCategory',
   'isTooLong',
   'loadSettings',

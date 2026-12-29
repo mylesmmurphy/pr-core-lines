@@ -1,4 +1,7 @@
-const { test, expect, FILES, PULL_REQUEST } = require('./fake-github.js');
+const { test, expect, getFileId, FILES, PULL_REQUEST } = require('./fake-github.js');
+
+/** The button that shows a category's files. */
+const getCategory = (github, name) => github.breakdown.getByRole('button', { name });
 
 for (const layout of ['classic', 'overview', 'old files']) {
   test(`shows core lines beside GitHub’s totals in the ${layout} layout`, async ({ github }) => {
@@ -32,7 +35,7 @@ test('keeps an open popover open, and the same size, while the count arrives', a
   const getSize = () =>
     github.breakdown.evaluate((element) => [element.offsetWidth, element.offsetHeight]);
   const loadingSize = await getSize();
-  expect(loadingSize[0]).toBe(288);
+  expect(loadingSize[0]).toBe(320);
 
   release();
   await expect(github.breakdown).toContainText('5 files changed');
@@ -68,12 +71,13 @@ test('can be clicked just outside its edge, to make it easier to hit', async ({ 
 test('shows a pointer over buttons, and no text cursor over the rest', async ({ github }) => {
   await github.open();
   await github.pill.click();
-  await expect(github.breakdown).toContainText('5 files changed');
+  await getCategory(github, 'Core').click();
+  await expect(github.breakdown.getByRole('listitem')).toHaveCount(2);
 
   const wrong = await github.breakdown.evaluate((breakdown) =>
     [...breakdown.getRootNode().querySelectorAll('*')]
       .filter((element) => {
-        const expected = element.closest('button') ? 'pointer' : 'default';
+        const expected = element.closest('button, a') ? 'pointer' : 'default';
         return element.tagName !== 'STYLE' && getComputedStyle(element).cursor !== expected;
       })
       .map((element) => element.outerHTML.slice(0, 60)),
@@ -112,6 +116,253 @@ test('leaves out empty categories, except Core', async ({ github }) => {
     'Docs1 file+0−0',
     'Generated1 file+9−0',
   ]);
+});
+
+test.describe('the files in a category', () => {
+  const getFiles = (github) => github.breakdown.getByRole('listitem');
+
+  test('show when you click anywhere on its row, most lines first', async ({ github }) => {
+    github.files = [
+      { path: 'src/small.go', linesAdded: 1 },
+      { path: 'main.go', linesAdded: 1200, linesDeleted: 30 },
+      { path: 'src/client.go', linesAdded: 5, linesDeleted: 500 },
+      { path: 'go.sum', linesAdded: 9 },
+    ];
+    await github.open();
+    await github.pill.click();
+    const core = getCategory(github, 'Core');
+    await expect(core).toHaveAttribute('aria-expanded', 'false');
+    await expect(getFiles(github)).toHaveCount(0);
+
+    const row = await github.breakdown.getByRole('row', { name: 'Core' }).boundingBox();
+    const clickAt = (x) => github.page.mouse.click(x, row.y + row.height / 2);
+    await clickAt(row.x + row.width - 4);
+    await expect(core).toHaveAttribute('aria-expanded', 'true');
+    await expect(github.breakdown.getByRole('list', { name: 'Core files' })).toBeVisible();
+    await expect(getFiles(github)).toHaveText([
+      'main.go+1,200−30',
+      'src/client.go+5−500',
+      'src/small.go+1−0',
+    ]);
+
+    await clickAt(row.x + 4);
+    await expect(core).toHaveAttribute('aria-expanded', 'false');
+    await expect(getFiles(github)).toHaveCount(0);
+    await expect(github.breakdown).toBeVisible();
+  });
+
+  test('show for one category at a time', async ({ github }) => {
+    await github.open();
+    await github.pill.click();
+    await getCategory(github, 'Core').click();
+    await getCategory(github, 'Docs').click();
+    await expect(getFiles(github)).toHaveText(['README.md+6−0']);
+    await expect(github.breakdown.locator('[aria-expanded="true"]')).toHaveText('Docs');
+  });
+
+  test('work from the keyboard', async ({ page, github }) => {
+    await github.open();
+    await expect(github.pill).toHaveText('Core+1,700−35');
+    await github.pill.press('Enter');
+    await expect(github.breakdown).toBeVisible();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const core = getCategory(github, 'Core');
+    await expect(core).toBeFocused();
+    const getOutline = () =>
+      core.evaluate((button) => getComputedStyle(button, '::after').outlineStyle);
+    expect(await getOutline()).toBe('solid');
+
+    await page.keyboard.press('Space');
+    await expect(getFiles(github)).toHaveCount(2);
+    await expect(core).toBeFocused();
+    await page.keyboard.press('Tab');
+    const file = github.breakdown.getByRole('link', { name: 'src/main.go' });
+    await expect(file).toBeFocused();
+    await expect(file).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Escape');
+    await expect(github.breakdown).toBeHidden();
+  });
+
+  test('show an arrow only on the row you point at, or reach by keyboard', async ({
+    page,
+    github,
+  }) => {
+    await github.open();
+    await github.pill.click();
+    const getVisibleArrows = () =>
+      github.breakdown
+        .getByRole('button')
+        .filter({ has: page.locator('.chevron') })
+        .evaluateAll((buttons) =>
+          buttons
+            .filter((button) => getComputedStyle(button.querySelector('.chevron')).opacity !== '0')
+            .map((button) => button.textContent),
+        );
+    await expect.poll(getVisibleArrows).toEqual([]);
+
+    const row = await github.breakdown.getByRole('row', { name: 'Tests' }).boundingBox();
+    await page.mouse.click(row.x + row.width - 4, row.y + row.height / 2);
+    await expect.poll(getVisibleArrows).toEqual(['Tests']);
+    await getFiles(github).first().hover();
+    await expect(getCategory(github, 'Tests')).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(getVisibleArrows).toEqual([]);
+
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(getCategory(github, 'Tests')).toBeFocused();
+    await expect.poll(getVisibleArrows).toEqual(['Tests']);
+  });
+
+  test('lead to their place in Files changed', async ({ page, github }) => {
+    await github.open();
+    await github.pill.click();
+    await getCategory(github, 'Docs').click();
+    await github.breakdown.getByRole('link', { name: 'README.md' }).click();
+    await expect(page).toHaveURL(`${PULL_REQUEST}/changes#${getFileId('README.md')}`);
+    await expect(page.locator(`#${getFileId('README.md')}`)).toBeInViewport();
+  });
+
+  for (const view of ['/changes?w=1', '/files?w=1']) {
+    test(`jump within the page if ${view} is already open`, async ({ page, github }) => {
+      await github.open(PULL_REQUEST + view);
+      await page.evaluate(() => (window.isSamePage = true));
+      for (const [category, file] of [
+        ['Generated', 'go.sum'],
+        ['Core', 'src/client.go'],
+      ]) {
+        await github.pill.click();
+        await getCategory(github, category).click();
+        await github.breakdown.getByRole('link', { name: file }).click();
+        await expect(page).toHaveURL(`${PULL_REQUEST}${view}#${getFileId(file)}`);
+        await expect(page.locator(`#${getFileId(file)}`)).toBeInViewport();
+        await expect(github.breakdown).toBeHidden();
+      }
+      expect(await page.evaluate(() => window.isSamePage)).toBe(true);
+    });
+  }
+
+  test('lead to all changes from a page with only some commits', async ({ github }) => {
+    await github.open(`${PULL_REQUEST}/changes/1a2b3c..4d5e6f`);
+    await github.pill.click();
+    await getCategory(github, 'Docs').click();
+    await expect(github.breakdown.getByRole('link')).toHaveAttribute(
+      'href',
+      `${PULL_REQUEST}/changes#${getFileId('README.md')}`,
+    );
+  });
+
+  test('can open in a new tab, which leaves the list open', async ({ page, github }) => {
+    await github.open();
+    await github.pill.click();
+    await getCategory(github, 'Docs').click();
+    const newTab = page.context().waitForEvent('page');
+    await github.breakdown.getByRole('link').click({ modifiers: ['ControlOrMeta'] });
+    await (await newTab).close();
+    // Closing takes a moment to show, so this asks the popover itself.
+    const isOpen = await github.breakdown.evaluate((popover) => popover.matches(':popover-open'));
+    expect(isOpen).toBe(true);
+    await expect(page).toHaveURL(PULL_REQUEST);
+  });
+
+  test('show without links if GitHub stops saying where they are', async ({ github }) => {
+    github.files = FILES.map((file) => ({ ...file, pathDigest: undefined }));
+    await github.open();
+    await github.pill.click();
+    await getCategory(github, 'Docs').click();
+    await expect(getFiles(github)).toHaveText(['README.md+6−0']);
+    await expect(github.breakdown.getByRole('link')).toHaveCount(0);
+  });
+
+  test('has nothing to click in an empty Core', async ({ github }) => {
+    github.files = [{ path: 'go.sum', linesAdded: 9 }];
+    await github.open();
+    await github.pill.click();
+    await expect(github.breakdown.getByRole('row', { name: 'Core' })).toBeVisible();
+    await expect(getCategory(github, 'Core')).toHaveCount(0);
+    await expect(getCategory(github, 'Generated')).toBeVisible();
+  });
+
+  test('scroll in a list of their own, which leaves the other rows in view', async ({ github }) => {
+    github.files = [
+      ...Array.from({ length: 300 }, (_, i) => ({ path: `src/${i}.go`, linesAdded: 1 })),
+      { path: 'go.sum', linesAdded: 9 },
+    ];
+    await github.open();
+    await github.pill.click();
+    await getCategory(github, 'Core').click();
+    await expect(getFiles(github)).toHaveCount(300);
+    await expect(getCategory(github, 'Generated')).toBeInViewport({ ratio: 1 });
+
+    // The page behind it stays where it is, also once the list is at its end.
+    await github.page.setViewportSize({ width: 1280, height: 500 });
+    await github.breakdown.getByRole('list').hover();
+    for (let i = 0; i < 3; i += 1) {
+      await github.page.mouse.wheel(0, 100_000);
+      await expect(getFiles(github).last()).toBeInViewport();
+      await github.page.waitForTimeout(200);
+    }
+    expect(await github.page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test('keep the end of a long path in view, and the popover as wide', async ({ github }) => {
+    const folder = `.config/${'deeply/nested/'.repeat(8)}`;
+    github.files = [
+      { path: `${folder}(page).tsx`, linesAdded: 2 },
+      { path: '.env.(local)', linesAdded: 1 },
+    ];
+    await github.open();
+    await github.pill.click();
+    const width = await github.breakdown.evaluate((element) => element.offsetWidth);
+    await getCategory(github, 'Core').click();
+    await expect(getFiles(github).first()).toHaveAttribute('title', `${folder}(page).tsx`);
+    expect(await github.breakdown.evaluate((element) => element.offsetWidth)).toBe(width);
+
+    // Where the first and last character of each path are, from the left edge of its box.
+    const places = await github.breakdown.locator('.path').evaluateAll((paths) =>
+      paths.map((path) => {
+        const box = path.getBoundingClientRect();
+        const texts = [...path.querySelectorAll('bdi, bdi *')].flatMap((element) =>
+          [...element.childNodes].filter((node) => node.nodeType === 3 && node.length > 0),
+        );
+        texts.sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+        const getX = (node, i, side) => {
+          const range = new Range();
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          return range.getBoundingClientRect()[side] - box.left;
+        };
+        const last = texts.at(-1);
+        return {
+          start: getX(texts[0], 0, 'left'),
+          end: getX(last, last.length - 1, 'right'),
+          width: box.width,
+        };
+      }),
+    );
+    const [long, short] = places;
+    expect(long.start).toBeLessThan(0);
+    expect(long.end).toBeCloseTo(long.width, 0);
+    expect(short.start).toBeCloseTo(0, 0);
+    expect(short.end).toBeGreaterThan(20);
+    expect(short.end).toBeLessThan(short.width);
+  });
+
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    test(`slide only if people are fine with that: ${reducedMotion}`, async ({ page, github }) => {
+      await page.emulateMedia({ reducedMotion });
+      await github.open();
+      await github.pill.click();
+      await expect(github.breakdown).toContainText('5 files changed');
+      const moving = await getCategory(github, 'Core').evaluate((button) => {
+        button.click();
+        const animations = button.getRootNode().getAnimations();
+        return animations.map((animation) => animation.transitionProperty);
+      });
+      if (reducedMotion === 'reduce') expect(moving).toEqual([]);
+      else expect(moving).toEqual(expect.arrayContaining(['height', 'rotate']));
+    });
+  }
 });
 
 test('works from the keyboard', async ({ page, github }) => {
@@ -225,13 +476,18 @@ test.describe('when GitHub doesn’t list every file', () => {
   });
 
   test('leaves room for the names beside long numbers', async ({ github }) => {
-    github.files = github.files.map((file) => ({ ...file, linesAdded: 100, linesDeleted: 100 }));
+    github.files = github.files.map(({ path }, i) => ({
+      path: i === 0 ? 'go.sum' : path,
+      linesAdded: 100,
+      linesDeleted: 100,
+    }));
     github.totals = { added: 900_000, deleted: 900_000 };
     await github.open();
     await github.pill.click();
     await expect(github.breakdown).toContainText('+299,000');
+    await expect(getCategory(github, 'Generated')).toBeVisible();
     const cutOff = await github.breakdown
-      .getByRole('rowheader')
+      .locator('.name span')
       .evaluateAll((names) => names.filter((name) => name.scrollWidth > name.clientWidth).length);
     expect(cutOff).toBe(0);
   });

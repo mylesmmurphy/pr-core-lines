@@ -9,10 +9,10 @@ A Chrome extension that shows how much of a GitHub pull request is core code, an
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
-  <img src="docs/images/popover-light.png" width="560" alt="A pill next to GitHub's own line totals says Core +542 −152. Below it, a popover lists the files and lines in Core, Tests, Docs and Generated.">
+  <img src="docs/images/popover-light.png" width="560" alt="A pill next to GitHub's own line totals says Core +542 −152. Below it, a popover lists the files and lines in Core, Tests, Docs and Generated. Tests is open and shows its three files.">
 </picture>
 
-It adds a pill next to GitHub's own totals with just the core lines. Click it for the full breakdown.
+It adds a pill next to GitHub's own totals with just the core lines. Click it for the full breakdown, and click a category to see its files. Each one links to its changes.
 
 - **No access token.** It uses your normal GitHub session, so it works on any pull request you can open.
 - **Private.** It contacts only github.com, with no tracking and no server of its own.

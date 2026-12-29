@@ -14,6 +14,18 @@ function findPullRequestUrl() {
   return match && location.origin + match[0];
 }
 
+/** Returns the address of a file in the pull request's "Files changed" view. */
+function getFileUrl(file) {
+  const pullRequestUrl = findPullRequestUrl();
+  // If you're signed out, that view is at /files, and /changes leads there.
+  const views = [`${pullRequestUrl}/changes`, `${pullRequestUrl}/files`];
+  // If it is already open, this keeps its exact address, with options such as "?w=1". The
+  // browser then jumps to the file without loading the page again.
+  const isOpen = views.includes(location.origin + location.pathname);
+  const view = isOpen ? location.pathname + location.search : views[0];
+  return `${view}#diff-${file.digest}`;
+}
+
 /** Reads two numbers such as "1,234" from the text, in the order the pattern has them. */
 function readTotals(element, text, pattern) {
   const match = text.match(pattern);
@@ -112,6 +124,8 @@ async function fetchFiles(pullRequestUrl, expected) {
 
   const files = diffs.map((file) => ({
     path: file.path,
+    // Names the file's place in the "Files changed" view.
+    digest: file.pathDigest,
     // GitHub leaves out counts that are zero.
     added: file.linesAdded ?? 0,
     deleted: file.linesDeleted ?? 0,

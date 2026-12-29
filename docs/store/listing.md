@@ -11,7 +11,7 @@ The name, summary and icon come from the zip.
 ```text
 See how much of a GitHub pull request is core code, and how much is tests, docs or generated files.
 
-A pull request that says +2,000 might be 300 lines of code to review, plus tests and a lockfile. PR Core Lines adds a pill next to GitHub's own totals with just the core lines. Click it for the files and lines in every category.
+A pull request that says +2,000 might be 300 lines of code to review, plus tests and a lockfile. PR Core Lines adds a pill next to GitHub's own totals with just the core lines. Click it for the lines in every category, and click a category to see its files, with links to their changes.
 
 • No access token. It uses your normal GitHub session, so it works on any pull request you can open, private ones included.
 • Private. It contacts only github.com, with no tracking and no server of its own.

@@ -165,7 +165,7 @@ function orderForDisplay(categories) {
 }
 
 /**
- * Returns the categories with the number of files and lines in each.
+ * Returns the categories with the files in each, and how many lines those add up to.
  *
  * @param {{ path: string, added: number, deleted: number }[]} files
  * @param {{ id: string }[]} categories every category, including core
@@ -174,7 +174,7 @@ function orderForDisplay(categories) {
  */
 function addUpLines(files, categories, classify, generatedPaths) {
   const totals = new Map(
-    categories.map((category) => [category.id, { ...category, files: 0, added: 0, deleted: 0 }]),
+    categories.map((category) => [category.id, { ...category, files: [], added: 0, deleted: 0 }]),
   );
 
   for (const file of files) {
@@ -182,7 +182,7 @@ function addUpLines(files, categories, classify, generatedPaths) {
     if (id === CORE.id && generatedPaths.has(file.path)) id = 'generated';
 
     const total = totals.get(id);
-    total.files += 1;
+    total.files.push(file);
     total.added += file.added;
     total.deleted += file.deleted;
   }

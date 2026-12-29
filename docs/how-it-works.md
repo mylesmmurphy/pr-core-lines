@@ -31,7 +31,7 @@ Everything that depends on GitHub is in [`extension/github.js`](../extension/git
 
 ## The pill and popover
 
-The pill lives in a [shadow root](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_shadow_DOM), so GitHub's styles and its own don't affect each other. Its colors come from GitHub's own CSS variables, which is how it follows every GitHub theme. The browser handles opening, closing and placing the popover, which is why it needs Chrome 129. Animations are short, and off for anyone whose system asks for less motion.
+The pill lives in a [shadow root](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_shadow_DOM), so GitHub's styles and its own don't affect each other. Its colors come from GitHub's own CSS variables, which is how it follows every GitHub theme. The browser handles opening, closing and placing the popover, which is why it needs Chrome 129. Clicking a category lists the files that were counted, so it sends no request. Animations are short, and off for anyone whose system asks for less motion.
 
 GitHub hides its totals in a narrow window. If **Show in narrow windows** is on, the pill then moves out of the hidden element to a line of its own above the tabs, and back again once the totals show.
 
