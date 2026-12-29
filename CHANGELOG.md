@@ -2,7 +2,7 @@
 
 Changes that people using the extension will notice, newest first.
 
-## Unreleased
+## 1.0.0
 
 The first version.
 
