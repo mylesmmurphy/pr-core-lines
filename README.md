@@ -1,5 +1,10 @@
 # PR Core Lines
 
+[![Release](https://badgen.net/github/release/mylesmmurphy/pr-core-lines)](https://github.com/mylesmmurphy/pr-core-lines/releases/latest)
+[![Checks](https://github.com/mylesmmurphy/pr-core-lines/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/mylesmmurphy/pr-core-lines/actions/workflows/checks.yml)
+[![GitHub stars](https://badgen.net/github/stars/mylesmmurphy/pr-core-lines)](https://github.com/mylesmmurphy/pr-core-lines)
+[![License](https://badgen.net/static/license/MIT/blue)](LICENSE)
+
 A Chrome extension that shows how much of a GitHub pull request is core code, and how much is tests, docs or generated files.
 
 <picture>

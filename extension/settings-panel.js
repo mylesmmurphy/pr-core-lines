@@ -77,6 +77,7 @@ function createRow(category) {
   }
 
   row.dataset.id = category.id;
+  row.style.setProperty('--name-anchor', `--name-${category.id}`);
   find('.dot').style.setProperty(
     '--category-color',
     `var(--data-${category.color}-color-emphasis)`,
@@ -281,6 +282,8 @@ async function start() {
 
   document.body.classList.toggle('in-tab', !isPopup());
   document.body.inert = false;
+  // Only changes from here on are animated, not the switches moving to where they were saved.
+  for (const animation of document.getAnimations()) animation.finish();
   if (location.hash === '#import') openShare(getById('importTab'));
 }
 

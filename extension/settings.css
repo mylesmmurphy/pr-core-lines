@@ -406,7 +406,7 @@ button.primary:focus-visible {
 }
 
 .switch input:checked::before {
-  margin-left: 22px;
+  translate: 22px;
   background: #fff;
   box-shadow: none;
 }
@@ -446,10 +446,11 @@ details {
   flex: none;
 }
 
-/* The pencil goes right after the name, and the name field over it. */
+/* The pencil goes right after the name, and the name field over it. Each row has its own anchor
+   (see createRow), which also holds them in place while the row closes. */
 
-[open] > summary .name {
-  anchor-name: --open-name;
+.name {
+  anchor-name: var(--name-anchor);
 }
 
 [open] > summary .count {
@@ -460,7 +461,7 @@ details {
 .edit-name {
   position: absolute;
   top: 4px;
-  position-anchor: --open-name;
+  position-anchor: var(--name-anchor);
 }
 
 .rename {
@@ -631,6 +632,88 @@ dialog::backdrop {
   inset: auto 0 -8px;
   height: 2px;
   background: var(--underlineNav-borderColor-active);
+}
+
+/* Motion, for people who haven't asked their system for less of it. */
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  .button,
+  button,
+  summary {
+    transition: 80ms;
+    transition-property: color, background-color;
+  }
+
+  .switch input,
+  .switch input::before {
+    transition: 120ms ease-out;
+    transition-property: translate, background-color, border-color;
+  }
+
+  summary::after {
+    transition: 150ms ease-out;
+    transition-property: rotate, margin-top;
+  }
+
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: 150ms ease-out allow-discrete;
+    transition-property: height, opacity, content-visibility;
+  }
+
+  [open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+
+  /* What appears once there is something to undo or reset, and the tooltips. */
+  #status:not(:empty),
+  #undo,
+  #resetAll,
+  .reset,
+  .icon-button::after {
+    animation: fade-in 150ms ease-out;
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  dialog,
+  dialog::backdrop {
+    opacity: 0;
+    transition: 150ms ease-out allow-discrete;
+    transition-property: opacity, translate, display, overlay;
+  }
+
+  dialog {
+    translate: 0 -8px;
+  }
+
+  dialog[open],
+  dialog[open]::backdrop {
+    opacity: 1;
+    translate: 0;
+  }
+
+  @starting-style {
+    dialog[open],
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+
+    dialog[open] {
+      translate: 0 -8px;
+    }
+  }
 }
 
 @media (forced-colors: active) {
