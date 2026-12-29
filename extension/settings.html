@@ -5,26 +5,65 @@
     <title>PR Core Lines settings</title>
     <link rel="stylesheet" href="settings.css" />
   </head>
-  <body>
+  <!-- Can't be used until the saved settings have loaded. -->
+  <body inert>
+    <svg hidden>
+      <symbol id="icon-share" viewBox="0 0 16 16">
+        <path d="M8 10V2M5 4.5l3-3 3 3M5 7H3v7h10V7h-2" />
+      </symbol>
+      <symbol id="icon-reset" viewBox="0 0 16 16">
+        <path d="M2.5 2.5V6H6M3 6a5.4 5.4 0 1 1-.4 2.6" />
+      </symbol>
+      <symbol id="icon-add" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></symbol>
+      <symbol id="icon-edit" viewBox="0 0 16 16">
+        <path d="M11 2.5l2.5 2.5L6 12.5l-3.5 1 1-3.5zM9 4.5L11.5 7" />
+      </symbol>
+      <symbol id="icon-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></symbol>
+      <symbol id="icon-delete" viewBox="0 0 16 16">
+        <path d="M2.5 4h11M6 4V2h4v2M4 4l.5 10h7L12 4M6.7 7v4M9.3 7v4" />
+      </symbol>
+    </svg>
+
     <header>
       <h1>PR Core Lines</h1>
       <p id="status" class="note" role="status"></p>
       <button id="undo" class="link" type="button" hidden>Undo</button>
+      <button
+        id="resetAll"
+        class="icon-button"
+        type="button"
+        hidden
+        aria-label="Reset all settings"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-reset" /></svg>
+      </button>
+      <button id="share" class="icon-button" type="button" aria-label="Share settings">
+        <svg class="icon" aria-hidden="true"><use href="#icon-share" /></svg>
+      </button>
     </header>
 
-    <!-- Can't be used until the saved settings have loaded. -->
-    <main inert>
+    <main>
       <label class="box switch">
         <span>
-          <strong>Use GitHub's generated check</strong>
-          <span class="note">Includes <code>linguist-generated</code> files</span>
+          <strong id="switchLabel">Use GitHub's generated check</strong>
+          <span id="switchNote" class="note">Includes <code>linguist-generated</code> files</span>
         </span>
-        <input id="useGitHubCheck" type="checkbox" role="switch" checked />
+        <span class="state" aria-hidden="true"></span>
+        <input
+          id="useGitHubCheck"
+          type="checkbox"
+          role="switch"
+          aria-labelledby="switchLabel"
+          aria-describedby="switchNote"
+          checked
+        />
       </label>
 
       <div class="heading">
         <h2>Categories</h2>
-        <button id="add" type="button">Add category</button>
+        <button id="add" class="icon-button" type="button" aria-label="Add category">
+          <svg class="icon" aria-hidden="true"><use href="#icon-add" /></svg>
+        </button>
       </div>
       <p class="note">Each file goes in the first category that matches.</p>
 
@@ -36,9 +75,63 @@
           <span class="note">Everything else</span>
         </div>
       </div>
-
-      <button id="resetAll" class="link" type="button" hidden>Reset all settings</button>
     </main>
+
+    <dialog id="shareDialog" aria-labelledby="shareTitle">
+      <header>
+        <h1 id="shareTitle">Share settings</h1>
+        <form method="dialog">
+          <button class="icon-button" aria-label="Close">
+            <svg class="icon" aria-hidden="true"><use href="#icon-close" /></svg>
+          </button>
+        </form>
+      </header>
+
+      <!-- data-label keeps a tab the same width once its label turns bold. -->
+      <div class="tabs" role="tablist" aria-label="Export or import">
+        <button id="exportTab" type="button" role="tab" aria-controls="export" data-label="Export">
+          Export
+        </button>
+        <button id="importTab" type="button" role="tab" aria-controls="import" data-label="Import">
+          Import
+        </button>
+      </div>
+
+      <div id="export" role="tabpanel" aria-labelledby="exportTab">
+        <textarea
+          id="exported"
+          class="json"
+          aria-label="Your settings"
+          aria-describedby="exportNote"
+          readonly
+        ></textarea>
+        <p id="exportNote" class="note">Share this with your team, to paste into Import.</p>
+        <div class="actions">
+          <a id="download" class="button" download="pr-core-lines.json">Download</a>
+          <button id="copy" class="primary" type="button">Copy</button>
+        </div>
+      </div>
+
+      <div id="import" role="tabpanel" aria-labelledby="importTab">
+        <textarea
+          id="imported"
+          class="json"
+          aria-label="Settings to import"
+          aria-describedby="importNote importError"
+          spellcheck="false"
+        ></textarea>
+        <p id="importNote" class="note">
+          Paste exported settings, or choose a file. This replaces your settings, and you can undo
+          it.
+        </p>
+        <p id="importError" class="note" role="alert"></p>
+        <div class="actions">
+          <button id="chooseFile" type="button">Choose file</button>
+          <button id="confirmImport" class="primary" type="button">Import settings</button>
+        </div>
+        <input id="file" type="file" accept=".json" hidden />
+      </div>
+    </dialog>
 
     <template>
       <!-- Sharing a name means that opening one closes the others. -->
@@ -48,10 +141,13 @@
           <span class="name"></span>
           <span class="note count"></span>
         </summary>
+        <!-- The styles place these two in the row above. They can't be inside it, because
+             everything in a summary is part of one button. -->
+        <button class="icon-button rename" type="button" aria-label="Rename category">
+          <svg class="icon" aria-hidden="true"><use href="#icon-edit" /></svg>
+        </button>
+        <input class="edit-name" aria-label="Category name" maxlength="20" autocomplete="off" />
         <div class="editor">
-          <label class="inline"
-            >Name <input class="edit-name" maxlength="20" autocomplete="off"
-          /></label>
           <label>
             Patterns <span class="note">one per line, like <code>.gitignore</code></span>
             <span class="editor-box"
@@ -59,14 +155,19 @@
               ><textarea
                 class="edit-patterns"
                 rows="1"
+                placeholder="*.stories.tsx"
                 spellcheck="false"
                 autocapitalize="off"
               ></textarea>
             </span>
           </label>
-          <div class="actions">
-            <button class="reset" type="button">Reset</button>
-            <button class="delete" type="button">Delete</button>
+          <div class="tools">
+            <button class="icon-button reset" type="button" aria-label="Reset category">
+              <svg class="icon" aria-hidden="true"><use href="#icon-reset" /></svg>
+            </button>
+            <button class="icon-button delete" type="button" aria-label="Delete category">
+              <svg class="icon" aria-hidden="true"><use href="#icon-delete" /></svg>
+            </button>
           </div>
         </div>
       </details>
@@ -75,6 +176,7 @@
     <script src="globs.js"></script>
     <script src="classify.js"></script>
     <script src="settings.js"></script>
+    <script src="share.js"></script>
     <script src="settings-panel.js"></script>
   </body>
 </html>

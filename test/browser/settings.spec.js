@@ -3,7 +3,7 @@ const { test, expect } = require('./fake-github.js');
 const getSwitch = (page) => page.getByRole('switch', { name: /GitHub's generated check/ });
 const getRows = (page) => page.locator('details');
 const getButton = (page, name) => page.getByRole('button', { name, exact: true });
-const getName = (page) => page.getByRole('textbox', { name: 'Name' });
+const getName = (page) => page.getByRole('textbox', { name: 'Category name' });
 const getPatterns = (page) => page.getByRole('textbox', { name: 'Patterns' });
 
 /** Opens a category to edit it, which closes any other. */
@@ -30,6 +30,7 @@ test.describe('the settings panel', () => {
   test('saves changes by itself, and shows them next time', async ({ settingsPage: page }) => {
     await openCategory(page, 'Tests');
     await getPatterns(page).fill('checks/');
+    await getButton(page, 'Rename category').click();
     await getName(page).fill('Checks');
     await expect(page.getByRole('status')).toHaveText('Saved');
     await getSwitch(page).click();
@@ -77,6 +78,137 @@ test.describe('the settings panel', () => {
     await expect(getName(page)).toBeFocused();
   });
 
+  test('renames a category in place', async ({ settingsPage: page, extension }) => {
+    await openCategory(page, 'Docs');
+    await getButton(page, 'Rename category').click();
+    await expect(getName(page)).toHaveValue('Docs');
+    await page.keyboard.type('Writing');
+    // Only works if the field can really be seen.
+    await getName(page).click({ timeout: 2000 });
+    await page.keyboard.press('Enter');
+    await expect(getName(page)).toBeHidden();
+    await expect(getButton(page, 'Rename category')).toBeFocused();
+    await expect(getRows(page).last().locator('.name')).toHaveText('Writing');
+    await expect
+      .poll(async () => (await extension.getStored())['category:docs']?.name)
+      .toBe('Writing');
+  });
+
+  test('keeps the old name on Escape, or if the new one is empty', async ({
+    settingsPage: page,
+  }) => {
+    await openCategory(page, 'Docs');
+    for (const [name, key] of [
+      ['Writing', 'Escape'],
+      ['  ', 'Enter'],
+    ]) {
+      await getButton(page, 'Rename category').click();
+      await getName(page).fill(name);
+      await page.keyboard.press(key);
+      await expect(getName(page)).toBeHidden();
+      await expect(getRows(page).last().locator('.name')).toHaveText('Docs');
+    }
+  });
+
+  test('goes from a new category’s name to its patterns', async ({ settingsPage: page }) => {
+    await getButton(page, 'Add category').click();
+    await page.keyboard.type('Stories');
+    await page.keyboard.press('Enter');
+
+    await expect(getPatterns(page)).toBeFocused();
+  });
+
+  test('says in words whether the switch is on', async ({ settingsPage: page }) => {
+    const getState = () =>
+      page.locator('.state').evaluate((state) => getComputedStyle(state, '::before').content);
+    await expect(getSwitch(page)).toHaveAccessibleName("Use GitHub's generated check");
+    await expect(getSwitch(page)).toHaveAccessibleDescription('Includes linguist-generated files');
+    expect(await getState()).toBe('"On"');
+    await getSwitch(page).click();
+    expect(await getState()).toBe('"Off"');
+  });
+
+  test('names an icon in a tooltip, on hover and on focus', async ({ settingsPage: page }) => {
+    const share = getButton(page, 'Share settings');
+    const getTooltip = () => share.evaluate((icon) => getComputedStyle(icon, '::after').content);
+    expect(await getTooltip()).toBe('none');
+    await share.hover();
+    expect(await getTooltip()).toContain('Share settings');
+    await page.mouse.move(0, 0);
+    expect(await getTooltip()).toBe('none');
+    await page.keyboard.press('Tab');
+    await expect(share).toBeFocused();
+    expect(await getTooltip()).toContain('Share settings');
+  });
+
+  test('has targets of at least 24 pixels, and fits a narrow tab', async ({
+    settingsPage: page,
+  }) => {
+    // As wide as a 1280 pixel window that is zoomed to 400%.
+    await page.setViewportSize({ width: 320, height: 600 });
+    const check = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll('button, a, summary, input, textarea')]
+          .filter((element) => element.checkVisibility({ visibilityProperty: true }))
+          .filter((element) => {
+            const { width, height } = element.getBoundingClientRect();
+            return width < 24 || height < 24;
+          })
+          .map((element) => element.outerHTML.slice(0, 60)),
+      );
+      expect(small).toEqual([]);
+    };
+
+    await openCategory(page, 'Docs');
+    await getButton(page, 'Delete category').click();
+    await expect(getButton(page, 'Undo')).toBeVisible();
+    await openCategory(page, 'Tests');
+    await check();
+    await getButton(page, 'Rename category').click();
+    await check();
+    await getButton(page, 'Share settings').click();
+    await check();
+    await page.getByRole('tab', { name: 'Import' }).click();
+    await check();
+  });
+
+  test('shows the right cursor everywhere', async ({ settingsPage: page }) => {
+    const findWrongCursors = () =>
+      page.evaluate(() => {
+        const visible = [...document.querySelectorAll('body, body *')].filter((element) =>
+          element.checkVisibility({ visibilityProperty: true }),
+        );
+        return visible
+          .map((element) => {
+            const isClickable = element.closest('button, a, summary, .switch');
+            const isText = element.closest('textarea, input');
+            const isError = element.closest('#importError');
+            const expected = isClickable
+              ? 'pointer'
+              : isText
+                ? 'text'
+                : isError
+                  ? 'auto'
+                  : 'default';
+            const { cursor } = getComputedStyle(element);
+            return cursor === expected ? null : `${element.outerHTML.slice(0, 60)}: ${cursor}`;
+          })
+          .filter(Boolean);
+      });
+
+    await openCategory(page, 'Docs');
+    await getPatterns(page).fill('guide/');
+    expect(await findWrongCursors()).toEqual([]);
+    await getButton(page, 'Rename category').click();
+    expect(await findWrongCursors()).toEqual([]);
+    await getButton(page, 'Share settings').click();
+    expect(await findWrongCursors()).toEqual([]);
+    await page.getByRole('tab', { name: 'Import' }).click();
+    await getButton(page, 'Import settings').click();
+    expect(await findWrongCursors()).toEqual([]);
+  });
+
   test('gives each new category its own colour', async ({ settingsPage: page }) => {
     for (let i = 0; i < 6; i += 1) await getButton(page, 'Add category').click();
 
@@ -90,7 +222,7 @@ test.describe('the settings panel', () => {
 
   test('deletes a category, and can undo it', async ({ settingsPage: page, extension }) => {
     await openCategory(page, 'Docs');
-    await getButton(page, 'Delete').click();
+    await getButton(page, 'Delete category').click();
     await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests']);
     await expect.poll(extension.getStored).toEqual({ order: ['generated', 'tests'] });
 
@@ -104,7 +236,7 @@ test.describe('the settings panel', () => {
     await addCategory(page, 'Stories', '*.stories.tsx');
     await expect.poll(async () => Object.keys(await extension.getStored())).toHaveLength(2);
 
-    await getButton(page, 'Delete').click();
+    await getButton(page, 'Delete category').click();
     await expect.poll(extension.getStored).toEqual({});
   });
 
@@ -112,16 +244,16 @@ test.describe('the settings panel', () => {
     await openCategory(page, 'Generated');
 
     await expect(getPatterns(page)).toBeVisible();
-    await expect(getButton(page, 'Delete')).toBeHidden();
+    await expect(getButton(page, 'Delete category')).toBeHidden();
   });
 
   test('resets one category, and can undo it', async ({ settingsPage: page, extension }) => {
     await openCategory(page, 'Docs');
     await getPatterns(page).fill('guide/');
     await openCategory(page, 'Tests');
-    await expect(getButton(page, 'Reset')).toBeHidden();
+    await expect(getButton(page, 'Reset category')).toBeHidden();
     await getPatterns(page).fill('checks/');
-    await getButton(page, 'Reset').click();
+    await getButton(page, 'Reset category').click();
     await expect(getPatterns(page)).toHaveValue(/^# Test folders\ntest\/\n/);
     await expect
       .poll(async () => Object.keys(await extension.getStored()))
@@ -268,10 +400,10 @@ test.describe('on an open pull request', () => {
     await expect(github.pill).toHaveText('Core+1,700−35');
 
     await openCategory(settingsPage, 'Tests');
-    await getButton(settingsPage, 'Delete').click();
+    await getButton(settingsPage, 'Delete category').click();
     await expect(github.pill).toHaveText('Core+1,740−39');
     await openCategory(settingsPage, 'Docs');
-    await getButton(settingsPage, 'Delete').click();
+    await getButton(settingsPage, 'Delete category').click();
     await expect.poll(() => github.requests.batches).toHaveLength(3);
     expect(github.requests.batches.slice(1)).toEqual([['src/main_test.go'], ['README.md']]);
 
@@ -353,5 +485,149 @@ test.describe('the settings button in the popover', () => {
 
     await expect(await tab).toHaveURL(extension.settingsUrl);
     await (await tab).close();
+  });
+});
+
+test.describe('sharing settings', () => {
+  const openImport = async (page) => {
+    await getButton(page, 'Share settings').click();
+    await page.getByRole('tab', { name: 'Import' }).click();
+  };
+  const getImported = (page) => page.getByRole('textbox', { name: 'Settings to import' });
+  const JSON_TO_IMPORT = JSON.stringify({
+    version: 1,
+    useGitHubCheck: false,
+    categories: [{ name: 'Stories', patterns: ['*.stories.tsx'] }, { builtIn: 'generated' }],
+  });
+
+  test('copies the settings as they are now', async ({ settingsPage: page }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await addCategory(page, 'Stories', '*.stories.tsx');
+    await getButton(page, 'Share settings').click();
+    await getButton(page, 'Copy').click();
+    await expect(getButton(page, 'Copied')).toBeVisible();
+
+    const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+    expect(copied).toEqual({
+      version: 1,
+      useGitHubCheck: true,
+      categories: [
+        { name: 'Stories', color: 'purple', patterns: ['*.stories.tsx'] },
+        { builtIn: 'generated' },
+        { builtIn: 'tests' },
+        { builtIn: 'docs' },
+      ],
+    });
+  });
+
+  test('has tabs that work with the arrow keys', async ({ settingsPage: page }) => {
+    await getButton(page, 'Share settings').click();
+    await expect(getButton(page, 'Close')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('tab', { name: 'Export', selected: true })).toBeFocused();
+    await expect(page.getByRole('tabpanel', { name: 'Export' })).toBeVisible();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Import', selected: true })).toBeFocused();
+    await expect(page.getByRole('tabpanel', { name: 'Import' })).toBeVisible();
+    await expect(page.getByRole('tabpanel')).toHaveCount(1);
+    await page.keyboard.press('Tab');
+    await expect(getImported(page)).toBeFocused();
+  });
+
+  test('imports a downloaded file', async ({ settingsPage: page }) => {
+    await addCategory(page, 'Größe', '# 100%25\n*.größe');
+    await getButton(page, 'Share settings').click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download' }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe('pr-core-lines.json');
+    await getButton(page, 'Close').click();
+    await getButton(page, 'Reset all settings').click();
+    await expect(getRows(page)).toHaveCount(3);
+
+    await openImport(page);
+    const choosing = page.waitForEvent('filechooser');
+    await getButton(page, 'Choose file').click();
+    await (await choosing).setFiles(await download.path());
+    await expect(getImported(page)).toHaveValue(/"Größe"[^]*"# 100%25"/);
+    await getButton(page, 'Import settings').click();
+    await expect(getRows(page).locator('.name')).toHaveText([
+      'Größe',
+      'Generated',
+      'Tests',
+      'Docs',
+    ]);
+  });
+
+  test('imports pasted settings, and can undo it', async ({ settingsPage: page, extension }) => {
+    await openImport(page);
+    await getImported(page).fill(JSON_TO_IMPORT);
+    await getButton(page, 'Import settings').click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(getRows(page).locator('.name')).toHaveText(['Stories', 'Generated']);
+    await expect(getSwitch(page)).not.toBeChecked();
+    await expect.poll(async () => (await extension.getStored()).useGitHubCheck).toBe(false);
+
+    await expect(getButton(page, 'Undo')).toBeFocused();
+    await getButton(page, 'Undo').click();
+    await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests', 'Docs']);
+    await expect.poll(extension.getStored).toEqual({});
+  });
+
+  test('explains a mistake, and changes nothing', async ({ settingsPage: page, extension }) => {
+    await openImport(page);
+    await getImported(page).fill('{ "categories": [{ "name": "API" }] }');
+    await getButton(page, 'Import settings').click();
+    await expect(page.getByRole('alert')).toHaveText(
+      '"API" needs a list of patterns, such as ["*.md"].',
+    );
+    await expect(getImported(page)).toHaveAttribute('aria-invalid', 'true');
+    await page.keyboard.press('Escape');
+
+    await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests', 'Docs']);
+    expect(await extension.getStored()).toEqual({});
+  });
+
+  test('fits in the toolbar panel, also with an error', async ({ settingsPage: page }) => {
+    await openImport(page);
+    await getImported(page).fill('{ "categories": [{ "name": "API" "patterns": [] }] }');
+    await getButton(page, 'Import settings').click();
+    await expect(page.getByRole('alert')).toContainText("This isn't valid JSON.");
+    // Chrome makes the panel as tall as the page.
+    const height = await page.evaluate(() => document.body.offsetHeight);
+    await page.setViewportSize({ width: 360, height });
+
+    const hidden = await page
+      .getByRole('dialog')
+      .evaluate((dialog) => dialog.scrollHeight - dialog.clientHeight);
+    expect(hidden).toBe(0);
+  });
+
+  test('chooses files in a tab, since a popup may close', async ({
+    settingsPage: page,
+    extension,
+  }) => {
+    await page.evaluate(() => (chrome.extension.getViews = () => [window]));
+    await openImport(page);
+    const opening = page.context().waitForEvent('page');
+    await getButton(page, 'Choose file').click();
+    const tab = await opening;
+
+    await expect(tab).toHaveURL(`${extension.settingsUrl}#import`);
+    await expect(getImported(tab)).toBeVisible();
+    await tab.close();
+  });
+
+  test('an import applies to an open pull request', async ({ github, settingsPage }) => {
+    await github.open();
+    await expect(github.pill).toHaveText('Core+1,700−35');
+
+    await openImport(settingsPage);
+    await getImported(settingsPage).fill(
+      '{ "categories": [{ "name": "Client", "patterns": ["client.go"] }, { "builtIn": "tests" }] }',
+    );
+    await getButton(settingsPage, 'Import settings').click();
+    await expect(github.pill).toHaveText('Core+1,206−30');
   });
 });

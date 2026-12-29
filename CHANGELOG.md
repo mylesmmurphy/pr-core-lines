@@ -11,3 +11,4 @@ The first version.
 - Default categories for generated files, tests and docs.
 - GitHub's own check for generated files, including `linguist-generated` rules.
 - Settings to change the categories, add your own, or turn GitHub's check off.
+- Export and import, to share settings with your team.

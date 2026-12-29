@@ -2,19 +2,17 @@
 
 const SAVE_DELAY_MS = 400;
 
-// The colours for new categories, which settings.css defines.
-const NEW_COLORS = ['purple', 'teal', 'pink', 'yellow', 'coral', 'lime'];
-
 const getById = (id) => document.getElementById(id);
 const statusLine = getById('status');
 const undoButton = getById('undo');
 const githubSwitch = getById('useGitHubCheck');
 const list = getById('categories');
 const template = document.querySelector('template');
+const tabs = [getById('exportTab'), getById('importTab')];
 
 let settings;
 
-// The settings before the last reset or delete, for the Undo button.
+// The settings before the last reset, delete or import, for the Undo button.
 let previousSettings = null;
 
 let saveTimer = null;
@@ -82,14 +80,34 @@ function createRow(category) {
     '--category-color',
     `var(--data-${category.color}-color-emphasis)`,
   );
-  nameField.value = category.name;
   patternsField.value = category.patterns;
   update();
 
-  nameField.addEventListener('input', () => {
-    category.name = nameField.value.trim() || 'Untitled';
+  // Renaming works like a title on GitHub: Enter keeps the new name, and Escape the old one.
+  let oldName;
+  function rename(name) {
+    category.name = name.trim() || oldName;
     update();
     handleEdit();
+  }
+  find('.rename').addEventListener('click', () => {
+    oldName = category.name;
+    nameField.value = oldName;
+    row.classList.add('renaming');
+    nameField.select();
+  });
+  nameField.addEventListener('input', () => rename(nameField.value));
+  nameField.addEventListener('blur', () => row.classList.remove('renaming'));
+  nameField.addEventListener('keydown', (event) => {
+    // While composing, such as in Japanese, these keys belong to the keyboard.
+    if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+    // Escape would also close the toolbar popup.
+    event.preventDefault();
+    if (event.key === 'Escape') rename(oldName);
+    nameField.blur();
+    // A new category needs patterns next.
+    if (category.patterns === '') patternsField.focus();
+    else find('.rename').focus();
   });
   patternsField.addEventListener('input', () => {
     category.patterns = patternsField.value;
@@ -123,7 +141,7 @@ function draw() {
   updateButtons();
 }
 
-/** Resets or deletes something, in a way that can be undone. */
+/** Resets, deletes or imports something, in a way that can be undone. */
 function replaceSettings(newSettings) {
   previousSettings = settings;
   settings = structuredClone(newSettings);
@@ -143,18 +161,89 @@ function undo() {
 
 /** Adds a category at the top, so that it wins over the others. It is saved once edited. */
 function addCategory() {
-  const usedColors = settings.categories.map((category) => category.color);
-  const color =
-    NEW_COLORS.find((name) => !usedColors.includes(name)) ??
-    NEW_COLORS[settings.categories.length % NEW_COLORS.length];
-  const id = crypto.randomUUID();
   previousSettings = null;
-  settings.categories.unshift({ id, name: 'New category', color, patterns: '' });
+  settings.categories.unshift({
+    id: crypto.randomUUID(),
+    name: 'New category',
+    color: pickColor(settings.categories),
+    patterns: '',
+  });
   draw();
 
   const row = list.firstElementChild;
   row.open = true;
-  row.querySelector('.edit-name').select();
+  row.querySelector('.rename').click();
+}
+
+/** Whether this is the toolbar popup, rather than a full tab. */
+function isPopup() {
+  return chrome.extension.getViews({ type: 'popup' }).includes(window);
+}
+
+/** Shows one tab of the share dialog. Only that tab can be reached with the Tab key. */
+function showTab(selected) {
+  for (const tab of tabs) {
+    tab.ariaSelected = tab === selected;
+    tab.tabIndex = tab === selected ? 0 : -1;
+    getById(tab.getAttribute('aria-controls')).hidden = tab !== selected;
+  }
+}
+
+/** Moves between the two tabs with the arrow keys. */
+function handleTabKey(event) {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  const other = tabs.find((tab) => tab !== event.target);
+  showTab(other);
+  other.focus();
+}
+
+function showImportError(message) {
+  getById('importError').textContent = message;
+  getById('imported').ariaInvalid = message !== '';
+}
+
+function openShare(tab) {
+  const json = toJson(settings);
+  getById('exported').value = json;
+  getById('download').href = `data:application/json,${encodeURIComponent(json)}`;
+  getById('copy').textContent = 'Copy';
+  getById('imported').value = '';
+  showImportError('');
+
+  showTab(tab);
+  getById('shareDialog').showModal();
+}
+
+async function copyExport() {
+  await navigator.clipboard.writeText(getById('exported').value);
+  getById('copy').textContent = 'Copied';
+}
+
+function chooseFile() {
+  // Picking a file can close the toolbar popup before the file arrives, so use a tab there.
+  if (isPopup()) chrome.tabs.create({ url: 'settings.html#import' });
+  else getById('file').click();
+}
+
+async function readFile() {
+  const [file] = getById('file').files;
+  if (!file) return;
+  getById('imported').value = await file.text();
+  showImportError('');
+  // So that choosing the same file again counts as a change.
+  getById('file').value = '';
+}
+
+function confirmImport() {
+  let imported;
+  try {
+    imported = fromJson(getById('imported').value);
+  } catch (error) {
+    showImportError(error.message);
+    return;
+  }
+  getById('shareDialog').close();
+  replaceSettings(imported);
 }
 
 async function start() {
@@ -171,12 +260,24 @@ async function start() {
   undoButton.addEventListener('click', undo);
   getById('resetAll').addEventListener('click', () => replaceSettings(fromStored({})));
 
+  getById('share').addEventListener('click', () => openShare(getById('exportTab')));
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => showTab(tab));
+    tab.addEventListener('keydown', handleTabKey);
+  }
+  getById('copy').addEventListener('click', copyExport);
+  getById('chooseFile').addEventListener('click', chooseFile);
+  getById('file').addEventListener('change', readFile);
+  getById('confirmImport').addEventListener('click', confirmImport);
+
   // The popup closes as soon as you click elsewhere, so don't wait for the timer.
   window.addEventListener('pagehide', () => {
     if (saveTimer !== null) save();
   });
 
-  document.querySelector('main').inert = false;
+  document.body.classList.toggle('in-tab', !isPopup());
+  document.body.inert = false;
+  if (location.hash === '#import') openShare(getById('importTab'));
 }
 
 start();

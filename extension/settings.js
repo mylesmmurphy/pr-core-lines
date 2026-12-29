@@ -9,11 +9,21 @@
 
 const DEFAULT_ORDER = DEFAULT_CATEGORIES.map((category) => category.id);
 
+// The colors for new categories, which settings.css defines.
+const NEW_COLORS = ['purple', 'teal', 'pink', 'yellow', 'coral', 'lime'];
+
 // What is stored now, as far as this page knows, so that saving can remove what is out of date.
 let storedKeys = [];
 
 function getStorageKey(id) {
   return `category:${id}`;
+}
+
+/** Picks a color for a new category, which no other has if possible. */
+function pickColor(categories) {
+  const used = categories.map((category) => category.color);
+  const unused = NEW_COLORS.find((color) => !used.includes(color));
+  return unused ?? NEW_COLORS[categories.length % NEW_COLORS.length];
 }
 
 function isDefaultCategory({ id, name, patterns }) {

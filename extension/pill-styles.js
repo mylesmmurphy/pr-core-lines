@@ -19,11 +19,12 @@ const PILL_STYLES = `
 
   button:focus-visible {
     outline: 2px solid var(--focus-outlineColor, Highlight);
-    outline-offset: 1px;
+    outline-offset: -2px;
   }
 
   .pill {
     anchor-name: --pill;
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -32,6 +33,13 @@ const PILL_STYLES = `
     border-radius: 999px;
     background: transparent;
     font-weight: 600;
+  }
+
+  /* Makes the pill easier to hit: 24px high, without looking any bigger. */
+  .pill::before {
+    content: '';
+    position: absolute;
+    inset: -3px 0;
   }
 
   .pill:hover,
@@ -72,11 +80,13 @@ const PILL_STYLES = `
     width: 288px;
     margin: 6px 0;
     padding: 12px 16px;
-    border: 1px solid var(--borderColor-default, ButtonBorder);
+    /* Only seen in high contrast modes. The shadow draws the edge otherwise. */
+    border: 1px solid transparent;
     border-radius: 12px;
     background: var(--overlay-bgColor, Canvas);
     box-shadow: var(--shadow-floating-small, none);
     color: var(--fgColor-default, CanvasText);
+    cursor: default;
     white-space: normal;
   }
 
@@ -90,6 +100,7 @@ const PILL_STYLES = `
   }
 
   .settings {
+    position: relative;
     display: flex;
     margin: -4px -6px -4px 0;
     padding: 6px;
@@ -101,6 +112,20 @@ const PILL_STYLES = `
 
   .settings:hover {
     background: var(--control-transparent-bgColor-hover, ButtonFace);
+  }
+
+  /* The tooltip. Unlike the browser's own, it also shows on keyboard focus. */
+  .settings:is(:hover, :focus-visible)::after {
+    content: attr(aria-label);
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + 4px);
+    right: 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--tooltip-bgColor, CanvasText);
+    color: var(--tooltip-fgColor, Canvas);
+    pointer-events: none;
   }
 
   svg {
@@ -117,7 +142,11 @@ const PILL_STYLES = `
     line-height: 20px;
   }
 
-  p { margin: 0 0 12px; }
+  /* An error, which people may want to select and copy. */
+  p {
+    margin: 0 0 12px;
+    cursor: auto;
+  }
 
   .bar {
     display: flex;
@@ -182,12 +211,14 @@ const PILL_STYLES = `
   tbody tr:first-child th { font-weight: 600; }
 
   .retry {
-    padding: 4px 12px;
-    border: 1px solid var(--borderColor-default, ButtonBorder);
+    padding: 4px 8px;
+    border: 1px solid var(--button-default-borderColor-rest, ButtonBorder);
     border-radius: 6px;
-    background: var(--control-transparent-bgColor-hover, ButtonFace);
+    background: var(--button-default-bgColor-rest, ButtonFace);
     font-weight: 500;
   }
+
+  .retry:hover { background: var(--button-default-bgColor-hover, ButtonFace); }
 
   .visually-hidden {
     position: absolute;

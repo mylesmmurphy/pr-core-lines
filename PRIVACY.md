@@ -16,7 +16,9 @@ These requests use your normal GitHub session, so they can only reach what you c
 - **Pull requests:** file names and line counts stay in the tab's memory until you close or reload it. They are never saved.
 - **Settings:** your categories, their patterns and the switch are saved in Chrome. If you have Chrome sync turned on, Google syncs them between your browsers, like your other Chrome settings.
 
-**Reset all settings** in the panel deletes what is saved, including the synced copy. If you use Chrome sync, do that before removing the extension.
+Exporting only copies or downloads your settings on your own computer. Where you share them is up to you.
+
+**Reset all settings**, the round arrow at the top of the panel, deletes what is saved, including the synced copy. If you use Chrome sync, do that before removing the extension.
 
 ## What it asks Chrome for
 
