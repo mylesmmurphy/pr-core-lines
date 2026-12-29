@@ -113,38 +113,63 @@ htmlcov/`,
     id: 'tests',
     name: 'Tests',
     color: 'green',
-    patterns: `# Test folders
+    patterns: `# Test files
+*.{test,tests,spec,e2e}.*
+*-{test,tests,spec}.*
+*_{test,tests,unittest,unittests,spec}.*
+*.cy.{js,jsx,ts,tsx}
+test_*.py
+tests.{py,rs}
+conftest.py
+*{Test,Tests,TestCase}.{java,kt,kts,scala,groovy,cs,swift,php,m,mm}
+
+# Helpers for tests
+test{,-,_}{util,helper}*
+test{Util,Helper}*
+setupTests.*
+*.mock.*
+**/mocks/**/*.{js,jsx,ts,tsx,json}
+
+# Documents about tests, unless they are in a folder below
+!*.{md,mdx,markdown,rst,adoc,asciidoc}
+
+# Test folders
 test/
 tests/
 spec/
 e2e/
 __tests__/
+__test__/
 __mocks__/
 __fixtures__/
 fixtures/
-testdata/
 testing/
-androidTest/
-integrationTest/
-testFixtures/
+{testdata,testData,testFixtures}/
+test{-,_}{assets,data,fixtures}/
+integration_test/
+{android*,common,integration,ios,js,jvm,native}Test/
 *Tests/
+*{-,_}tests/
+{cypress,playwright}/
 
-# Test files
-*.{test,spec}.*
-*-{test,spec}.*
-*_{test,spec}.*
-test_*.py
-conftest.py
-*{Test,Tests}.{java,kt,kts,scala,groovy,cs,swift,php,m,mm}`,
+# Settings of test tools
+{cypress,jest,karma,playwright,vitest}.*.*
+phpunit.xml*
+pytest.ini
+.mocharc.*
+.rspec`,
   },
   {
     id: 'docs',
     name: 'Docs',
     color: 'orange',
-    patterns: `/docs/
-*.{md,mdx,rst,adoc}
-LICENSE*
-CHANGELOG*`,
+    patterns: `/doc/
+/docs/
+*.{md,mdx,markdown,rst,adoc,asciidoc,rdoc}
+README*
+{LICENSE,LICENCE,COPYING,NOTICE}*
+{CHANGELOG,CHANGES}*
+{AUTHORS,CONTRIBUTING,SECURITY}*`,
   },
 ];
 

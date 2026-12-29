@@ -9,7 +9,7 @@ A Chrome extension that shows how much of a GitHub pull request is core code, an
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
-  <img src="docs/images/popover-light.png" width="560" alt="A pill next to GitHub's own line totals says Core +542 −152. Below it, a popover lists the files and lines in Core, Tests, Docs and Generated. Tests is open and shows its three files.">
+  <img src="docs/images/popover-light.png" width="560" alt="A pill next to GitHub's own line totals says Core +532 −152. Below it, a popover lists the files and lines in Core, Tests, Docs and Generated. Tests is open and shows its four files.">
 </picture>
 
 It adds a pill next to GitHub's own totals with just the core lines. Click it for the full breakdown, and click a category to see its files. Each one links to its changes.
@@ -35,8 +35,8 @@ To update, replace the files with the new version. Then press the reload button 
 Each file goes in the first category that matches:
 
 1. **Generated:** lockfiles, build output, snapshots, and whatever GitHub itself treats as generated.
-2. **Tests:** test folders and test file names.
-3. **Docs:** the top-level `docs` folder, Markdown and similar files, licenses and changelogs.
+2. **Tests:** test folders, test file names, and the helpers, mocks and settings that go with them.
+3. **Docs:** the top-level `doc` or `docs` folder, Markdown and similar files, READMEs, licenses and changelogs.
 4. **Core:** everything else.
 
 To change this, click the extension's toolbar icon or the gear in the popover. [Settings](docs/settings.md) explains the options and the patterns.

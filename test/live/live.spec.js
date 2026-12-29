@@ -29,8 +29,8 @@ test('counts the lines of a real pull request', async ({ page }) => {
   await expect(breakdown).toContainText('15 files changed');
   await expect(breakdown.getByRole('row')).toHaveText([
     'CategoryFilesAddedDeleted',
-    'Core10 files+542−152',
-    'Tests3 files+385−217',
+    'Core9 files+532−152',
+    'Tests4 files+395−217',
     'Docs1 file+19−13',
     'Generated1 file+46−357',
   ]);
@@ -42,7 +42,7 @@ test('shows the pill on the old Files changed page', async ({ page }) => {
   // Visitors who aren't signed in still get the old page.
   await page.goto(`${PULL_REQUEST}/files`);
   await expect(page.locator('#diffstat')).toBeVisible();
-  await expect(getPill(page)).toHaveText('Core+542−152');
+  await expect(getPill(page)).toHaveText('Core+532−152');
 
   // A file's link has to match the id that GitHub gives its place on the page.
   await getPill(page).click();
