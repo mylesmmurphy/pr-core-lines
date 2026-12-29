@@ -68,15 +68,6 @@ const PILL_STYLES = `
     height: 8px;
     border-radius: 4px;
     background: var(--borderColor-default, GrayText);
-    animation: pulse 1.2s ease-in-out 0.2s infinite;
-  }
-
-  @keyframes pulse {
-    50% { opacity: 0.4; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .placeholder { animation: none; }
   }
 
   .breakdown {
@@ -270,5 +261,47 @@ const PILL_STYLES = `
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  /* Motion, for people who haven't asked their system for less of it. */
+  @media (prefers-reduced-motion: no-preference) {
+    .placeholder { animation: pulse 1.2s ease-in-out 0.2s infinite; }
+
+    @keyframes pulse {
+      50% { opacity: 0.4; }
+    }
+
+    button { transition: background-color 80ms; }
+
+    /* The counts, once they arrive, and the tooltips. */
+    .pill > :not(.placeholder),
+    .bar > :not(.placeholder),
+    td,
+    button::after {
+      animation: fade-in 150ms ease-out;
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; }
+    }
+
+    .breakdown {
+      opacity: 0;
+      translate: 0 -4px;
+      transition: 150ms ease-out allow-discrete;
+      transition-property: opacity, translate, display, overlay;
+    }
+
+    .breakdown:popover-open {
+      opacity: 1;
+      translate: 0;
+    }
+
+    @starting-style {
+      .breakdown:popover-open {
+        opacity: 0;
+        translate: 0 -4px;
+      }
+    }
   }
 `;

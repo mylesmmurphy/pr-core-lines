@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PR Core Lines",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Shows how much of a GitHub pull request is core code, tests, docs or generated files.",
   "icons": {
     "16": "icons/16.png",

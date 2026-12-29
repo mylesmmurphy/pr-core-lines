@@ -281,6 +281,8 @@ async function start() {
 
   document.body.classList.toggle('in-tab', !isPopup());
   document.body.inert = false;
+  // Only changes from here on are animated, not the switches moving to where they were saved.
+  for (const animation of document.getAnimations()) animation.finish();
   if (location.hash === '#import') openShare(getById('importTab'));
 }
 

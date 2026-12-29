@@ -16,7 +16,7 @@ Core is always whatever is left over. Generated can't be deleted, because GitHub
 
 ## Patterns
 
-Patterns work like lines in a `.gitignore` file. Lines starting with `#` are comments. Unlike in `.gitignore`, square brackets are ordinary characters, so `pages/[id].tsx` works as written.
+Patterns work like lines in a `.gitignore` file. Lines starting with `#` are comments. Unlike in `.gitignore`, square brackets are ordinary characters, so `pages/[id].tsx` works as written. The default patterns are in [`extension/classify.js`](../extension/classify.js).
 
 | Pattern           | Matches                                                        |
 | ----------------- | -------------------------------------------------------------- |

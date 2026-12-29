@@ -135,6 +135,62 @@ test.describe('the settings panel', () => {
     expect(await getState()).toBe('"Off"');
   });
 
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    test(`moves only if people are fine with that: ${reducedMotion}`, async ({
+      settingsPage: page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await expect(getRows(page)).toHaveCount(3);
+      if (reducedMotion !== 'reduce') {
+        // Slow enough to catch the category part-way.
+        await page.addStyleTag({ content: '::details-content { transition-duration: 20s; }' });
+      }
+      // What is moving right after clicking a switch and a category, and how tall that is.
+      const { moving, height } = await page.evaluate(async () => {
+        document.querySelector('input').click();
+        document.querySelector('summary').click();
+        const moving = document
+          .getAnimations()
+          .map((animation) => animation.animationName ?? animation.transitionProperty);
+        for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
+        return { moving, height: document.querySelector('details').offsetHeight };
+      });
+
+      if (reducedMotion === 'reduce') {
+        expect(moving).toEqual([]);
+        expect(height).toBeGreaterThan(200);
+      } else {
+        expect(moving).toEqual(expect.arrayContaining(['translate', 'rotate']));
+        expect(height).toBeLessThan(100);
+      }
+    });
+  }
+
+  test('opens with the switches where they were saved, rather than moving them there', async ({
+    settingsPage: page,
+    extension,
+  }) => {
+    await extension.worker.evaluate(() => chrome.storage.sync.set({ useGitHubCheck: false }));
+    await page.addInitScript(() => {
+      const storage = chrome.storage.sync;
+      const get = storage.get.bind(storage);
+      storage.get = (...keys) => {
+        // Draws the panel with its default settings first, as a slow start would.
+        document.body.getBoundingClientRect();
+        return get(...keys);
+      };
+      const observer = new MutationObserver(() => {
+        window.movingAtStart = document.getAnimations().length;
+        observer.disconnect();
+      });
+      observer.observe(document, { subtree: true, attributeFilter: ['inert'] });
+    });
+    await page.reload();
+
+    await expect(getSwitch(page)).not.toBeChecked();
+    expect(await page.evaluate(() => window.movingAtStart)).toBe(0);
+  });
+
   test('names an icon in a tooltip, on hover and on focus', async ({ settingsPage: page }) => {
     const share = getButton(page, 'Share settings');
     const getTooltip = () => share.evaluate((icon) => getComputedStyle(icon, '::after').content);

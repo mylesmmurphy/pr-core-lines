@@ -13,49 +13,101 @@ const DEFAULT_CATEGORIES = [
     name: 'Generated',
     color: 'gray',
     patterns: `# Lockfiles
+*.lock
+bun.lockb
 package-lock.json
 npm-shrinkwrap.json
-yarn.lock
 pnpm-lock.yaml
-bun.lock
-bun.lockb
-deno.lock
-Cargo.lock
-Gemfile.lock
-composer.lock
-Podfile.lock
-Package.resolved
-pubspec.lock
-mix.lock
-flake.lock
-poetry.lock
-uv.lock
-pdm.lock
-Pipfile.lock
+conda-lock.yml
+lazy-lock.json
+packages.lock.json
+cargo-bazel-lock.json
+maven_install.json
+gradle.lockfile
+verification-metadata.xml
+cabal.project.freeze
+pylock.toml
+Manifest.toml
+.terraform.lock.hcl
 go.sum
 go.work.sum
-gradle.lockfile
-packages.lock.json
-.terraform.lock.hcl
+Package.resolved
+Cartfile.resolved
+
+# Snapshots and recordings
+*.{snap,ambr,snapshot}
+{__snapshots__,__Snapshots__,__image_snapshots__}/
+*.{spec,test}.*-snapshots/
+*.{approved,verified}.{txt,json,xml,html}
+{cassettes,vcr_cassettes}/
+.gas-snapshot
+baseline-prof.txt
 
 # Generated code
 __generated__/
 generated/
 *.generated.*
 *_generated.*
+*.gen.*
+!buf.gen.*
+*_gen.{go,ts}
+generated.{go,rs,ts,proto}
 zz_generated*
-*.pb.{go,cc,h}
-*.pb.gw.go
+*.pb.{go,gw.go,validate.go,cc,h,swift,dart,rs}
+*.{pbenum,pbgrpc,pbjson,pbserver}.dart
+*.pbobjc.{h,m}
+*_pb.{js,ts,d.ts,rb}
 *_pb2.{py,pyi}
 *_pb2_grpc.{py,pyi}
-*.g.{dart,cs}
-*.freezed.dart
-*.{designer,Designer}.cs
+*.{connect,twirp}.go
+*.grpc.swift
+*_templ.go
+*.{g,gr,freezed,mocks}.dart
+*.{g,g.i,feature}.cs
+*.{designer,Designer}.{cs,vb}
+*ModelSnapshot.cs
+*.module.{css,scss,less}.d.ts
+{next-env,worker-configuration,auto-imports}.d.ts
+mockServiceWorker.js
+graphql.schema.json
+drift_schema_v*.json
+**/db/{schema,*_schema}.rb
+**/db/structure.sql
+**/meta/{_journal,*_snapshot}.json
+**/sorbet/rbi/{annotations,dsl,gems}/
+**/config/crd/bases/
+/.github/workflows/*.lock.yml
 
-# Build output and snapshots
-*.min.{js,css}
-*.{js,css}.map
-*.snap`,
+# Written by editors and other tools
+*.pbxproj
+*.xcworkspacedata
+.idea/
+.licenses/
+.rubocop_todo.yml
+.secrets.baseline
+eslint-suppressions.json
+phpstan-baseline.{neon,php}
+{detekt,lint,psalm}-baseline.xml
+**/etc/*.api.md
+**/api/*.api
+
+# Copies of other people's code
+Pods/
+**/vendor/*.*/
+**/vendor/modules.txt
+**/wwwroot/lib/
+**/.yarn/{cache,plugins,releases,sdks}/
+.pnp.*
+{gradlew,gradlew.bat,mvnw,mvnw.cmd}
+
+# Build output
+**/dist/*.{js,cjs,mjs,d.ts}
+**/dist/**/index.{js,cjs,mjs,d.ts}
+*.min.{js,cjs,mjs,css}
+*.{bundle,chunk}.{js,css}
+*.{js,cjs,mjs,css,ts}.map
+*.tsbuildinfo
+htmlcov/`,
   },
   {
     id: 'tests',

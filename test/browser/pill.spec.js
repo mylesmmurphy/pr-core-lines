@@ -28,26 +28,33 @@ test('keeps an open popover open, and the same size, while the count arrives', a
   await github.open();
   await github.pill.click();
   await expect(github.breakdown).toContainText('Counting lines…');
-  const loadingBox = await github.breakdown.boundingBox();
-  expect(loadingBox.width).toBe(288);
+  // Not its bounding box, which can be off by a hair while the popover slides in.
+  const getSize = () =>
+    github.breakdown.evaluate((element) => [element.offsetWidth, element.offsetHeight]);
+  const loadingSize = await getSize();
+  expect(loadingSize[0]).toBe(288);
 
   release();
   await expect(github.breakdown).toContainText('5 files changed');
-  const { width, height } = await github.breakdown.boundingBox();
-  expect({ width, height }).toEqual({ width: loadingBox.width, height: loadingBox.height });
+  expect(await getSize()).toEqual(loadingSize);
 });
 
-test('the loading state is still for people who ask for less motion', async ({ page, github }) => {
-  const getAnimations = () =>
-    github.pill.evaluate((pill) => pill.getAnimations({ subtree: true }).length);
-  github.holdRequests();
-  await github.open();
-  await expect(github.pill).toBeVisible();
-  expect(await getAnimations()).toBeGreaterThan(0);
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  test(`moves only if people are fine with that: ${reducedMotion}`, async ({ page, github }) => {
+    await page.emulateMedia({ reducedMotion });
+    github.holdRequests();
+    await github.open();
+    // What is moving right after a click opens the popover.
+    const moving = await github.pill.evaluate((pill) => {
+      pill.click();
+      const animations = pill.getRootNode().getAnimations();
+      return animations.map((animation) => animation.animationName ?? animation.transitionProperty);
+    });
 
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await getAnimations()).toBe(0);
-});
+    if (reducedMotion === 'reduce') expect(moving).toEqual([]);
+    else expect(moving).toEqual(expect.arrayContaining(['pulse', 'opacity', 'translate']));
+  });
+}
 
 test('can be clicked just outside its edge, to make it easier to hit', async ({ github, page }) => {
   await github.open();
@@ -113,9 +120,11 @@ test('stays highlighted while the popover is open', async ({ page, github }) => 
   const normal = await getBackground();
   await github.pill.click();
   await page.mouse.move(0, 400);
-  expect(await getBackground()).not.toBe(normal);
+  const highlighted = 'rgb(239, 239, 239)';
+  expect(normal).not.toBe(highlighted);
+  await expect.poll(getBackground).toBe(highlighted);
   await page.keyboard.press('Escape');
-  expect(await getBackground()).toBe(normal);
+  await expect.poll(getBackground).toBe(normal);
 });
 
 test('closes when you click elsewhere', async ({ page, github }) => {

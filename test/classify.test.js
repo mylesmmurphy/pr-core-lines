@@ -21,6 +21,20 @@ const EXAMPLES = {
     'src/__tests__/__snapshots__/Button.test.tsx.snap',
     'dist/app.min.js',
     'dist/app.js.map',
+    'backend/uv.lock',
+    'tests/__snapshots__/test_api.ambr',
+    'test/integ.api.js.snapshot/manifest.json',
+    'src/routeTree.gen.ts',
+    'proto/user.pbgrpc.dart',
+    'Views/Main.Designer.cs',
+    'types/worker-configuration.d.ts',
+    'web/db/schema.rb',
+    'src/db/meta/0001_snapshot.json',
+    '.github/workflows/triage.lock.yml',
+    'ios/App.xcodeproj/project.pbxproj',
+    'vendor/github.com/acme/log/README.md',
+    'dist/index.js',
+    'actions/setup/dist/setup/index.js',
   ],
   tests: [
     'pkg/sql/parser/helpmap_test.go',
@@ -56,6 +70,16 @@ const EXAMPLES = {
     'internal/docs/markdown.go',
     'package.json',
     'Makefile',
+    // All like something generated, but written by hand in real projects.
+    'buf.gen.yaml',
+    'src/fields/generated.py',
+    'misc/dist/html/service-worker.js',
+    'vendor/patches/fix.rb',
+    'src/db/schema.ts',
+    'src/snapshots/restore.go',
+    // Often generated, but that is for each repo's .gitattributes to say.
+    'api/swagger.json',
+    'api/openapi.json',
   ],
 };
 
@@ -64,6 +88,13 @@ for (const [category, paths] of Object.entries(EXAMPLES)) {
     for (const path of paths) assert.equal(classify(path), category, path);
   });
 }
+
+test('the default patterns leave plenty of room for people to add their own', () => {
+  // Chrome stores at most 8 KB for each category.
+  for (const category of DEFAULT_CATEGORIES) {
+    assert.ok(JSON.stringify(category).length < 4096, category.name);
+  }
+});
 
 test('the first category that matches wins', () => {
   const custom = createClassifier([
