@@ -28,5 +28,6 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run test:unit
+      - run: npm run package
       - run: npx playwright install --with-deps --no-shell chromium
       - run: npm run test:browser

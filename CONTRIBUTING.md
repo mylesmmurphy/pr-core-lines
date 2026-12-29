@@ -22,6 +22,7 @@ To try your changes, load the `extension` folder as the [README](README.md#insta
 | `npm run test:unit`    | Tests sorting and settings, in a second or so                        |
 | `npm run test:browser` | Tests the real extension in Chromium, against a stand-in for GitHub  |
 | `npm run test:live`    | Runs the extension on a real pull request on github.com              |
+| `npm run package`      | Makes the zip for the Chrome Web Store, in `dist`                    |
 
 ## Find your way around
 
@@ -39,6 +40,7 @@ To try your changes, load the `extension` folder as the [README](README.md#insta
 | `test/`                   | Unit tests                                                              |
 | `test/browser/`           | Browser tests, and `fake-github.js`, the stand-in for GitHub            |
 | `test/live/`              | The check against the real GitHub                                       |
+| `docs/store/`             | The Chrome Web Store listing, its images and the icon's drawings        |
 
 [How it works](docs/how-it-works.md) explains how the parts fit together.
 
@@ -56,3 +58,12 @@ GitHub pauses scheduled workflows after 60 days without activity in a repo. You 
 - Use a [Conventional Commits](https://www.conventionalcommits.org) title in lowercase, such as `fix: count renamed files`.
 - Add a line to [CHANGELOG.md](CHANGELOG.md) if people using the extension will notice the change.
 - Please don't add third-party code or new permissions to the extension. Keeping it small and easy to check is part of the point.
+
+## Releasing
+
+For maintainers:
+
+1. In a pull request, set the new version in `extension/manifest.json` and `package.json`, and run `npm install` to update the lockfile. In the changelog, rename "Unreleased" to the version.
+2. Once it's merged, switch to `main`, pull, and run `npm run package`.
+3. Upload the zip from `dist` in the [developer dashboard](https://chrome.google.com/webstore/devconsole) and submit it for review. [The listing](docs/store/listing.md) has the text for every field.
+4. When the store has published it, create a [GitHub release](https://github.com/mylesmmurphy/pr-core-lines/releases/new) with a tag such as `v1.0.0`, the changelog entry and the same zip.
