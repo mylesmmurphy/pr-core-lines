@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- Every straight edge is on a whole pixel, so it stays sharp. -->
+  <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="#fff" stroke="#afb8c1" />
+  <path d="M6 10l4-4" stroke="#818b98" stroke-width="0.8" />
+  <g>
+    <path d="M4.5 2v5M2 4.5h5" stroke="#1a7f37" />
+    <path d="M9 11.5h5" stroke="#d1242f" />
+  </g>
+</svg>

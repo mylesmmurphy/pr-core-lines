@@ -8,6 +8,7 @@ Changes that people using the extension will notice, newest first.
 - More files count as tests: `testData` folders, helpers such as `test-utils.ts`, mocks, and settings such as `jest.config.js`.
 - More files count as docs: a top-level `doc` folder, and files such as `README`, `NOTICE` and `CONTRIBUTING` without an ending. A document about tests, such as `docs/unit-tests.md`, now counts as docs too.
 - If you changed the patterns of Tests or Docs yourself, yours stay as they are.
+- A new, lighter icon, without the blue background.
 
 ## 1.1.1
 

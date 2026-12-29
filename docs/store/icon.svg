@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
-  <rect width="96" height="96" rx="21" fill="#006edb" />
-  <rect x="9" y="26" width="78" height="44" rx="22" fill="#fff" />
-  <g stroke-width="7.5" stroke-linecap="round">
-    <path d="M32 37v22M21 48h22" stroke="#1a7f37" />
-    <path d="M55 48h20" stroke="#cf222e" />
+  <!-- For 48 and 128 pixels. Every straight edge is on a whole pixel, so it stays sharp. -->
+  <rect x="1" y="1" width="94" height="94" rx="21" fill="#fff" stroke="#afb8c1" stroke-width="2" />
+  <path d="M34 62l28-28" stroke="#818b98" stroke-width="3" stroke-linecap="round" />
+  <g stroke-width="6">
+    <path d="M31 14v34M14 31h34" stroke="#1a7f37" />
+    <path d="M48 65h34" stroke="#d1242f" />
   </g>
 </svg>

@@ -84,4 +84,4 @@ Free, public, in all regions.
 
 ## Images
 
-The screenshots are 1280×800 and the promo tile is 440×280, as the store requires. The icons in `extension/icons` are drawn from [`icon-small.svg`](icon-small.svg) (16 and 32 pixels) and [`icon.svg`](icon.svg) (48 and 128 pixels). The 128-pixel one has 16 pixels of empty space on each side, which is also a store rule.
+The screenshots are 1280×800 and the promo tile is 440×280, as the store requires. The icons in `extension/icons` are drawn from [`icon-16.svg`](icon-16.svg), [`icon-32.svg`](icon-32.svg) and [`icon.svg`](icon.svg) (48 and 128 pixels). The 128-pixel one has 16 pixels of empty space on each side, which is also a store rule.
