@@ -28,7 +28,7 @@ test.describe('the settings panel', () => {
     settingsPage: page,
   }) => {
     await expect(getRows(page).locator('.name')).toHaveText(['Generated', 'Tests', 'Docs']);
-    await expect(getRows(page).last()).toContainText('4 patterns');
+    await expect(getRows(page).last()).toContainText('7 patterns');
     await expect(getSwitch(page)).toBeChecked();
     await expect(getNarrowSwitch(page)).not.toBeChecked();
     await expect(getButton(page, 'Reset all settings')).toBeHidden();
@@ -343,7 +343,7 @@ test.describe('the settings panel', () => {
     await expect(getButton(page, 'Reset category')).toBeHidden();
     await getPatterns(page).fill('checks/');
     await getButton(page, 'Reset category').click();
-    await expect(getPatterns(page)).toHaveValue(/^# Test folders\ntest\/\n/);
+    await expect(getPatterns(page)).toHaveValue(/^# Test files\n\*\.\{test,/);
     await expect
       .poll(async () => Object.keys(await extension.getStored()))
       .toEqual(['category:docs']);
