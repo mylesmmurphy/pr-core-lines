@@ -225,9 +225,7 @@ test.describe('the files in a category', () => {
 
   for (const view of ['/changes?w=1', '/files?w=1']) {
     test(`jump within the page if ${view} is already open`, async ({ page, github }) => {
-      // Playwright scrolls a page this tall if it has to wait for the popover to slide in, and
-      // can then click beside it.
-      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await github.stopMotion();
       await github.open(PULL_REQUEST + view);
       await page.evaluate(() => (window.isSamePage = true));
       for (const [category, file] of [
@@ -291,6 +289,7 @@ test.describe('the files in a category', () => {
       ...Array.from({ length: 300 }, (_, i) => ({ path: `src/${i}.go`, linesAdded: 1 })),
       { path: 'go.sum', linesAdded: 9 },
     ];
+    await github.stopMotion();
     await github.open();
     await github.pill.click();
     await getCategory(github, 'Core').click();

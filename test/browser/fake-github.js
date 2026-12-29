@@ -73,7 +73,7 @@ function pageHtml(header, files) {
     </style>
     <h1>A pull request</h1>
     <div id="header">${header}</div>
-    <p style="height: 600px">The conversation</p>
+    <p style="height: 500px">The conversation</p>
     ${files.map((file) => `<p id="${getFileId(file.path)}" style="height: 600px">A file</p>`).join('')}
     <script>
       // GitHub's script for faster links undoes a jump within the page.
@@ -116,6 +116,14 @@ class FakeGitHub {
     let release;
     this.#held = { name, until: new Promise((resolve) => (release = resolve)) };
     return release;
+  }
+
+  /**
+   * Turns off animations. Needed on a page that is taller than the window: if Playwright has to
+   * wait for something to stop moving, it scrolls the page, and can then click beside it.
+   */
+  stopMotion() {
+    return this.page.emulateMedia({ reducedMotion: 'reduce' });
   }
 
   open(url = PULL_REQUEST) {
