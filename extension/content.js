@@ -33,19 +33,21 @@ async function loadResult(key, pullRequestUrl, expected) {
     answer.catch(() => answers.delete(key));
   }
   const { files, unlisted, isGenerated } = await answers.get(key);
-  const addUp = (generatedPaths) => ({
+  const addUp = (generatedPaths, checkError) => ({
     state: 'ready',
     categories: addUpLines(files, categories, classify, generatedPaths),
     unlisted,
+    checkError,
   });
-  if (!useGitHubCheck) return addUp(new Set());
+  if (!useGitHubCheck) return addUp(new Set(), null);
 
   const unsorted = files.map((file) => file.path).filter((path) => classify(path) === CORE.id);
   const unasked = unsorted.filter((path) => !isGenerated.has(path));
-  const generated = await fetchGeneratedPaths(pullRequestUrl, unasked);
-  for (const path of unasked) isGenerated.set(path, generated.has(path));
+  const { verdicts, error } = await fetchGeneratedPaths(pullRequestUrl, unasked);
+  for (const [path, verdict] of verdicts) isGenerated.set(path, verdict);
 
-  return addUp(new Set(unsorted.filter((path) => isGenerated.get(path))));
+  const generatedPaths = new Set(unsorted.filter((path) => isGenerated.get(path)));
+  return addUp(generatedPaths, error?.message ?? null);
 }
 
 /** Starts loading the counts, and redraws when they arrive or fail. */

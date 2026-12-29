@@ -78,8 +78,11 @@ class FakeGitHub {
   totals = null;
   fileList = null;
   status = 200;
+  // The status of only some requests, by the last part of their address.
+  statuses = {};
   isOffline = false;
-  requests = { list: 0, batches: [], running: 0, mostAtOnce: 0 };
+  isSignedIn = true;
+  requests = { list: 0, filesPage: 0, batches: [], running: 0, mostAtOnce: 0 };
   #held = { name: '', until: null };
 
   constructor(page) {
@@ -116,7 +119,7 @@ class FakeGitHub {
   async answer(route) {
     const request = route.request();
     const url = new URL(request.url());
-    if (!url.pathname.includes('/page_data/')) {
+    if (request.resourceType() === 'document') {
       const header = HEADERS[this.layout](this.getTotals());
       return route.fulfill({ contentType: 'text/html', body: pageHtml(header) });
     }
@@ -124,13 +127,22 @@ class FakeGitHub {
     const isList = url.href === `${PULL_REQUEST}/page_data/file_tree`;
     if (isList) this.requests.list += 1;
     if (url.pathname.includes(this.#held.name)) await this.#held.until;
+    const isFilesPage = url.href === `${PULL_REQUEST}/changes`;
+    if (isFilesPage) this.requests.filesPage += 1;
     if (this.isOffline) return route.abort();
-    if (this.status !== 200) return route.fulfill({ status: this.status });
+    const status = this.statuses[url.pathname.split('/').at(-1)] ?? this.status;
+    if (status !== 200) return route.fulfill({ status });
     if (request.headers()['x-requested-with'] !== 'XMLHttpRequest') {
       return route.fulfill({ status: 406 });
     }
 
     if (isList) return route.fulfill({ json: this.fileList ?? { diffs: this.files } });
+    if (isFilesPage) {
+      // Without a session, this leads to the old page, which has no data to give.
+      if (!this.isSignedIn) return route.fulfill({ status: 406 });
+      const pullRequestsChangesRoute = { diffSummaries: this.files };
+      return route.fulfill({ json: { payload: { pullRequestsChangesRoute } } });
+    }
     return this.#answerGenerated(route, url);
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "pr-core-lines",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Chrome extension that shows how much of a GitHub pull request is core code, tests, docs or generated files.",
   "license": "MIT",

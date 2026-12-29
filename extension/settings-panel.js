@@ -21,12 +21,18 @@ let previousSettings = null;
 
 let saveTimer = null;
 
+// Whether something here isn't stored, because it is about to be or Chrome refused it.
+let isUnsaved = false;
+
 /** Saves the settings, then says so. */
 async function save(message = 'Saved') {
   clearTimeout(saveTimer);
   saveTimer = null;
+  isUnsaved = true;
   try {
     await saveSettings(settings);
+    // Unless there was more typing in the meantime.
+    isUnsaved = saveTimer !== null;
     statusLine.textContent = message;
     statusLine.className = 'note';
   } catch {
@@ -62,6 +68,16 @@ function handleEdit() {
   updateButtons();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, SAVE_DELAY_MS);
+  isUnsaved = true;
+}
+
+/** Shows a change from another page or browser, so that saving here doesn't undo it. */
+function handleChangeElsewhere(latest) {
+  // Don't take away what someone is typing here.
+  if (isUnsaved) return;
+  settings = latest;
+  previousSettings = null;
+  draw();
 }
 
 /** Slides a row to its place from where it was in the window. */
@@ -356,6 +372,7 @@ function confirmImport() {
 
 async function start() {
   settings = await loadSettings();
+  onSettingsChange(handleChangeElsewhere);
   draw();
 
   for (const input of switches) {

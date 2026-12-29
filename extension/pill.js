@@ -74,10 +74,36 @@ function countFiles(categories) {
   return categories.reduce((sum, category) => sum + category.files, 0);
 }
 
+/**
+ * Says what may be missing from or wrong in the counts, if anything. Each warning has a `label`
+ * for screen readers, a `tooltip` for the pill and a `note` for the popover.
+ */
+function getWarnings({ categories, unlisted, checkError }) {
+  const warnings = [];
+  if (unlisted) {
+    const files = formatNumber(countFiles(categories));
+    const added = `+${formatNumber(unlisted.added)}`;
+    const deleted = `−${formatNumber(unlisted.deleted)}`;
+    warnings.push({
+      label: `in the first ${files} files only`,
+      tooltip: `Partial count: the first ${files} files only`,
+      note: `GitHub doesn't list the other files, so their ${added} ${deleted} aren't counted.`,
+    });
+  }
+  if (checkError) {
+    warnings.push({
+      label: 'may include generated files',
+      tooltip: 'May include generated files',
+      note: `GitHub's generated check failed, so core may include generated files. ${checkError}`,
+    });
+  }
+  return warnings;
+}
+
 /** Fills the pill itself: "Core +1,272 −321", or its loading or failed state. */
 function drawPill(button, result) {
   button.classList.toggle('failed', result.state === 'failed');
-  button.classList.toggle('partial', Boolean(result.unlisted));
+  button.classList.remove('has-warning');
 
   if (result.state === 'loading') {
     button.setAttribute('aria-label', 'Core lines: loading');
@@ -100,11 +126,13 @@ function drawPill(button, result) {
     createElement('span', { class: 'added' }, `+${added}`),
     createElement('span', { class: 'deleted' }, `−${deleted}`),
   );
-  if (!result.unlisted) return;
 
-  const files = formatNumber(countFiles(result.categories));
-  button.setAttribute('aria-label', `${label}, in the first ${files} files only`);
-  button.dataset.tooltip = `Partial count: the first ${files} files only`;
+  const warnings = getWarnings(result);
+  if (warnings.length === 0) return;
+  button.classList.add('has-warning');
+  button.setAttribute('aria-label', [label, ...warnings.map((each) => each.label)].join(', '));
+  // The popover has room for the others.
+  button.dataset.tooltip = warnings[0].tooltip;
   button.append(createWarningIcon());
 }
 
@@ -172,6 +200,12 @@ function createLoadingBreakdown(categories) {
   ];
 }
 
+function createRetryButton(retry) {
+  const button = createElement('button', { class: 'retry', type: 'button' }, 'Try again');
+  button.addEventListener('click', retry);
+  return button;
+}
+
 /** Returns the popover's content: what is in each category, or why it couldn't be counted. */
 function createBreakdown(result, retry) {
   if (result.state === 'loading') {
@@ -179,34 +213,34 @@ function createBreakdown(result, retry) {
   }
 
   if (result.state === 'failed') {
-    const button = createElement('button', { class: 'retry', type: 'button' }, 'Try again');
-    button.addEventListener('click', retry);
     return {
       title: "Couldn't count the lines",
-      content: [createElement('p', {}, result.message), button],
+      content: [createElement('p', {}, result.message), createRetryButton(retry)],
     };
   }
 
   const files = countFiles(result.categories);
-  const content = [createBar(result.categories), createTable(result.categories)];
-  if (!result.unlisted) {
-    return { title: `${formatNumber(files)} ${files === 1 ? 'file' : 'files'} changed`, content };
-  }
-
-  const added = `+${formatNumber(result.unlisted.added)}`;
-  const deleted = `−${formatNumber(result.unlisted.deleted)}`;
-  const note = `GitHub doesn't list the other files, so their ${added} ${deleted} aren't counted.`;
+  const count = `${formatNumber(files)} ${files === 1 ? 'file' : 'files'}`;
+  const notes = getWarnings(result).map(({ note }) =>
+    createElement('p', { class: 'note' }, createWarningIcon(), createElement('span', {}, note)),
+  );
   return {
-    title: `First ${formatNumber(files)} files`,
-    content: [createElement('p', { class: 'note' }, createWarningIcon(), note), ...content],
+    title: result.unlisted ? `First ${count}` : `${count} changed`,
+    content: [
+      ...notes,
+      createBar(result.categories),
+      createTable(result.categories),
+      ...(result.checkError ? [createRetryButton(retry)] : []),
+    ],
   };
 }
 
 /**
  * Makes a pill to add to the page as `host`. Call `draw` with a result whenever it changes:
- * { state: 'loading', categories }, { state: 'ready', categories, unlisted } or
+ * { state: 'loading', categories }, { state: 'ready', categories, unlisted, checkError } or
  * { state: 'failed', message }. Core comes first in `categories`, and they have counts once
- * ready (see addUpLines). `unlisted` has the lines that couldn't be counted (see fetchFiles).
+ * ready (see addUpLines). `unlisted` has the lines that couldn't be counted (see fetchFiles),
+ * and `checkError` says why GitHub's generated check failed. Both are null if all went well.
  */
 function createPill(onOpenSettings) {
   const host = createElement('span', { class: 'pr-core-lines' });
