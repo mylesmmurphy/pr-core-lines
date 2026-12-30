@@ -1,5 +1,6 @@
 # PR Core Lines
 
+[![Chrome Web Store](https://badgen.net/chrome-web-store/v/hfmjklnmnfgimgpempagimppkphicdgk)](https://chromewebstore.google.com/detail/pr-core-lines/hfmjklnmnfgimgpempagimppkphicdgk)
 [![Release](https://badgen.net/github/release/mylesmmurphy/pr-core-lines)](https://github.com/mylesmmurphy/pr-core-lines/releases/latest)
 [![Checks](https://github.com/mylesmmurphy/pr-core-lines/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/mylesmmurphy/pr-core-lines/actions/workflows/checks.yml)
 [![GitHub stars](https://badgen.net/github/stars/mylesmmurphy/pr-core-lines)](https://github.com/mylesmmurphy/pr-core-lines)
@@ -21,14 +22,15 @@ It adds a pill next to GitHub's own totals with just the core lines. Click it fo
 
 ## Install
 
-It isn't in the Chrome Web Store yet. You need Chrome 129 or later.
+**[Add it from the Chrome Web Store](https://chromewebstore.google.com/detail/pr-core-lines/hfmjklnmnfgimgpempagimppkphicdgk)**, then reload any GitHub tabs you have open. You need Chrome 129 or later.
+
+To run the newest code instead:
 
 1. [Download this repo](https://github.com/mylesmmurphy/pr-core-lines/archive/refs/heads/main.zip) and unzip it, or clone it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and pick the `extension` folder.
-4. Open or reload a pull request.
+3. Click **Load unpacked** and pick the `extension` folder. Turn off the store version, or you'll see two pills.
 
-To update, replace the files with the new version. Then press the reload button on the extension's card and reload any open GitHub tabs.
+To update that copy, replace the files, press the reload button on the extension's card and reload any open GitHub tabs.
 
 ## How files are sorted
 
