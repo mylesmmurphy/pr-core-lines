@@ -225,6 +225,8 @@ const test = base.extend({
   settingsPage: async ({ browserWithExtension, extension }, use) => {
     const page = await browserWithExtension.newPage();
     await page.goto(extension.settingsUrl);
+    // The rows are drawn once the settings are read, and move everything below them.
+    await page.locator('.category').first().waitFor();
     await use(page);
     await page.close();
   },
